@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { COLOR_NAMES, OOPS, PRAISE, numWord } from '../data';
+import { COLORS, COLOR_NAMES, OOPS, PRAISE, SHAPES, numWord } from '../data';
 import {
   makeRound, planDive, adaptLevel, ROUNDS_PER_DIVE,
-  type Round, type RoundKind, type FindRound, type CountRound, type PatternRound, type AddRound,
+  type Round, type FindRound, type CountRound, type PatternRound, type AddRound,
+  type FindColorRound, type FindShapeRound, type OddRound,
 } from '../rounds';
 import { audio } from '../audio';
 import { state, save } from '../save';
@@ -27,7 +28,7 @@ const CARD_Y = 52;
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
 export class DiveScene extends Phaser.Scene {
-  private plan: RoundKind[] = [];
+  private plan: string[] = [];
   private idx = 0;
   private round?: Round;
   private misses = 0;
@@ -54,6 +55,9 @@ export class DiveScene extends Phaser.Scene {
 
   create(): void {
     this.plan = planDive();
+    // debug/test hook: force a specific round order (window.__pearlPlan = ['findColor', ...])
+    const forced = (window as unknown as { __pearlPlan?: string[] }).__pearlPlan;
+    if (forced) this.plan = forced.slice();
     this.idx = 0;
     this.missesLog = [];
     this.bubbles = [];
@@ -91,14 +95,18 @@ export class DiveScene extends Phaser.Scene {
     this.locked = false;
     this.misses = 0;
     const kind = this.plan[this.idx];
-    const round = makeRound(kind, state.level);
+    const round = makeRound(kind as Round['kind'], state.level);
     this.round = round;
     switch (round.kind) {
       case 'findNumber':
       case 'findLetter': this.showFind(round); break;
       case 'count': this.showCount(round); break;
-      case 'pattern': this.showPattern(round); break;
+      case 'pattern':
+      case 'patternShape': this.showPattern(round); break;
       case 'add': this.showAdd(round); break;
+      case 'findColor': this.showFindColor(round); break;
+      case 'findShape': this.showFindShape(round); break;
+      case 'oddOne': this.showOdd(round); break;
     }
   }
 
@@ -316,12 +324,98 @@ export class DiveScene extends Phaser.Scene {
     this.say(`Pop ${numWord(r.target)} ${r.target === 1 ? 'bubble' : 'bubbles'}!`);
   }
 
+  // ---- colors, shapes and "which is different" -------------------------
+
+  private tintOf(colorIdx: number): number {
+    return Phaser.Display.Color.HexStringToColor(COLORS[colorIdx]).color;
+  }
+
+  /** A bubble with a (tinted) shape inside. */
+  private shapeBubble(x: number, y: number, shape: number, color: number, scale: number): Phaser.GameObjects.Container {
+    const c = this.add.container(x, y).setDepth(15);
+    c.add(this.add.image(0, 0, 'bubble'));
+    c.add(this.add.image(0, 1, `shape_${SHAPES[shape]}`).setTint(this.tintOf(color)).setScale(0.95));
+    c.setSize(58, 58).setScale(scale);
+    c.setInteractive({ useHandCursor: true });
+    return c;
+  }
+
+  /** A solid colored orb (no bubble) for color rounds. */
+  private gemToken(x: number, y: number, color: number, scale: number): Phaser.GameObjects.Image {
+    const img = this.add.image(x, y, `gem_${color}`).setScale(scale).setDepth(15);
+    img.setInteractive(new Phaser.Geom.Circle(18, 18, 20), Phaser.Geom.Circle.Contains);
+    return img;
+  }
+
+  /** Lay out tappable choices in a row; `answer` is the correct choice value. */
+  private addChoices(
+    choices: number[],
+    answer: number,
+    make: (value: number, x: number, y: number, scale: number) => Obj,
+    onRight: (b: Bub, x: number, y: number, value: number) => void,
+  ): void {
+    const n = choices.length;
+    const s = this.choiceScale(n);
+    this.rowPositions(n).forEach((p, i) => {
+      const value = choices[i];
+      const obj = make(value, p.x, p.y, s);
+      const b = this.addBub(obj, p.x, p.y, s, String(value), value === answer);
+      b.baseScale = obj.scale; // gems are drawn a little larger than the row scale
+      obj.on('pointerdown', () => this.tapChoice(b, () => onRight(b, p.x, p.y, value)));
+    });
+  }
+
+  private showFindColor(r: FindColorRound): void {
+    this.promptLayer.add(this.add.image(160, CARD_Y, `gem_${r.target}`).setScale(1.15));
+    this.addChoices(
+      r.choices, r.target,
+      (v, x, y, s) => this.gemToken(x, y, v, s * 1.2),
+      (b, x, y) => {
+        this.popBub(b);
+        this.solved(x, y, `${COLOR_NAMES[r.target]}!`);
+      },
+    );
+    this.say(`Pop the ${COLOR_NAMES[r.target]} one!`);
+  }
+
+  private showFindShape(r: FindShapeRound): void {
+    this.promptLayer.add(this.add.image(160, CARD_Y, `shape_${SHAPES[r.target]}`).setTint(this.tintOf(r.tint)).setScale(1.55));
+    this.addChoices(
+      r.choices, r.target,
+      (v, x, y, s) => this.shapeBubble(x, y, v, r.tint, s),
+      (b, x, y) => {
+        this.popBub(b);
+        this.solved(x, y, `${SHAPES[r.target]}!`);
+      },
+    );
+    this.say(`Pop the ${SHAPES[r.target]}!`);
+  }
+
+  private showOdd(r: OddRound): void {
+    this.promptLayer.add(pixelText(this, '?', 160, CARD_Y, 5, 0xffe14a));
+    const idx = r.items.map((_, i) => i);
+    this.addChoices(
+      idx, r.odd,
+      (i, x, y, s) => this.shapeBubble(x, y, r.items[i].shape, r.items[i].color, s),
+      (b, x, y) => {
+        this.popBub(b);
+        this.solved(x, y, 'That one is different!');
+      },
+    );
+    this.say('Which one is different?');
+  }
+
   private showPattern(r: PatternRound): void {
+    const isShape = r.kind === 'patternShape';
     const slots = r.shown.length + 1;
     const gap = 31;
     const x0 = 160 - ((slots - 1) * gap) / 2;
+    const item = (v: number, x: number, y: number, scale: number): Phaser.GameObjects.Image =>
+      isShape
+        ? this.add.image(x, y, `shape_${SHAPES[v]}`).setTint(this.tintOf(r.tint)).setScale(scale * 1.15)
+        : this.add.image(x, y, `gem_${v}`).setScale(scale);
     r.shown.forEach((c, i) => {
-      this.promptLayer.add(this.add.image(x0 + i * gap, CARD_Y, `gem_${c}`).setScale(0.7));
+      this.promptLayer.add(item(c, x0 + i * gap, CARD_Y, 0.7));
     });
     const qx = x0 + (slots - 1) * gap;
     this.qSlot = { x: qx, y: CARD_Y };
@@ -332,26 +426,20 @@ export class DiveScene extends Phaser.Scene {
     this.promptLayer.add(this.qMark);
     this.tweens.add({ targets: this.qMark, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
 
-    const s = 1.5;
-    this.rowPositions(r.choices.length).forEach((p, i) => {
-      const c = r.choices[i];
-      const img = this.add.image(p.x, p.y, `gem_${c}`).setScale(s).setDepth(15);
-      img.setInteractive(new Phaser.Geom.Circle(18, 18, 20), Phaser.Geom.Circle.Contains);
-      const b = this.addBub(img, p.x, p.y, s, String(c), c === r.answer);
-      img.on('pointerdown', () => this.tapChoice(b, () => {
-        audio.pop();
-        burst(this, p.x, p.y, 6);
+    this.addChoices(
+      r.choices, r.answer,
+      (v, x, y, s) => (isShape ? this.shapeBubble(x, y, v, r.tint, s) : this.gemToken(x, y, v, s * 1.2)),
+      (b, x, y, v) => {
+        this.popBub(b);
         this.qMark?.setVisible(false);
         if (this.qSlot) {
-          const fill = this.add.image(this.qSlot.x, this.qSlot.y, `gem_${c}`).setScale(0.2);
+          const fill = item(v, this.qSlot.x, this.qSlot.y, 0.2);
           this.promptLayer.add(fill);
-          this.tweens.add({ targets: fill, scale: 0.7, duration: 250, ease: 'Back.out' });
+          this.tweens.add({ targets: fill, scale: fill.scale * 3.5, duration: 250, ease: 'Back.out' });
         }
-        b.popped = true;
-        this.tweens.add({ targets: img, alpha: 0, scale: 0.4, duration: 200 });
-        this.solved(p.x, p.y, `${COLOR_NAMES[c]}!`);
-      }));
-    });
+        this.solved(x, y, `${isShape ? SHAPES[v] : COLOR_NAMES[v]}!`);
+      },
+    );
     this.say('What comes next?');
   }
 

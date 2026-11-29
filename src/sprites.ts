@@ -2,7 +2,7 @@
 // Every sprite is drawn at native low-res and scaled up with nearest-neighbor
 // filtering, which gives the chunky 90s look.
 import Phaser from 'phaser';
-import { COLORS, SPECIES, W, H, type Pal, type Species } from './data';
+import { COLORS, SHAPES, SPECIES, W, H, type Pal, type Species } from './data';
 
 type Col = string | null;
 
@@ -348,6 +348,60 @@ function rockGrid(): Grid {
   return g;
 }
 
+/** White, softly shaded shapes: tint them in-game to any color. */
+function shapeGrid(name: string): Grid {
+  const g = new Grid(30, 30);
+  const c = 14.5;
+  const shadeAt = (x: number, y: number): string => {
+    const t = x - c + (y - c);
+    return t > 10 ? '#c9d0dc' : t < -10 ? '#ffffff' : '#e9edf4';
+  };
+  for (let y = 0; y < 30; y++) {
+    for (let x = 0; x < 30; x++) {
+      const dx = x - c, dy = y - c;
+      let inside = false;
+      switch (name) {
+        case 'circle': inside = Math.hypot(dx, dy) <= 12; break;
+        case 'square':
+          inside = x >= 3 && x <= 26 && y >= 3 && y <= 26 &&
+            Math.min(x - 3, 26 - x) + Math.min(y - 3, 26 - y) >= 2;
+          break;
+        case 'triangle': {
+          if (y >= 3 && y <= 25) inside = Math.abs(dx) <= ((y - 3) / 22) * 13;
+          break;
+        }
+        case 'star': {
+          // classic 5-point star: point-in-polygon against alternating outer/inner vertices
+          const pts: [number, number][] = [];
+          for (let k = 0; k < 10; k++) {
+            const a = -Math.PI / 2 + (k * Math.PI) / 5;
+            const rad = k % 2 === 0 ? 14 : 6;
+            pts.push([c + Math.cos(a) * rad, c + 1 + Math.sin(a) * rad]);
+          }
+          let inPoly = false;
+          for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) {
+            const [xi, yi] = pts[a];
+            const [xj, yj] = pts[b];
+            if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inPoly = !inPoly;
+          }
+          inside = inPoly;
+          break;
+        }
+        case 'heart': {
+          const nx = dx / 11;
+          const ny = (c + 1 - y) / 11;
+          inside = Math.pow(nx * nx + ny * ny - 1, 3) - nx * nx * Math.pow(ny, 3) <= 0;
+          break;
+        }
+        case 'diamond': inside = Math.abs(dx) / 12 + Math.abs(dy) / 13 <= 1; break;
+      }
+      if (inside) g.set(x, y, shadeAt(x, y));
+    }
+  }
+  g.outline(OUTLINE);
+  return g;
+}
+
 function sparkGrid(): Grid {
   const g = new Grid(9, 9);
   for (let i = 0; i < 9; i++) {
@@ -555,6 +609,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   ringGrid(48, '#e4f9ff', 'rgba(190,235,255,0.40)').toTexture(scene, 'bubble');
   ringGrid(11, '#e4f9ff', 'rgba(190,235,255,0.35)', false).toTexture(scene, 'mbub');
   COLORS.forEach((c, i) => gemGrid(c).toTexture(scene, `gem_${i}`));
+  SHAPES.forEach((n) => shapeGrid(n).toTexture(scene, `shape_${n}`));
   weedGrid(0).toTexture(scene, 'weed_0');
   weedGrid(1).toTexture(scene, 'weed_1');
   starGrid().toTexture(scene, 'star');

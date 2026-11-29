@@ -3,7 +3,10 @@ import { COLORS } from './data';
 
 export type Rng = () => number;
 export type Level = 1 | 2 | 3;
-export type RoundKind = 'findNumber' | 'findLetter' | 'count' | 'pattern' | 'add';
+export type RoundKind =
+  | 'findNumber' | 'findLetter' | 'count' | 'add'
+  | 'findColor' | 'findShape'
+  | 'pattern' | 'patternShape' | 'oddOne';
 
 export interface FindRound {
   kind: 'findNumber' | 'findLetter';
@@ -16,10 +19,27 @@ export interface CountRound {
   bubbles: number;
 }
 export interface PatternRound {
-  kind: 'pattern';
-  shown: number[]; // color indices
+  kind: 'pattern' | 'patternShape';
+  shown: number[]; // color indices (pattern) or shape indices (patternShape)
   answer: number;
   choices: number[];
+  tint: number; // color index used to draw the shapes (patternShape only)
+}
+export interface FindColorRound {
+  kind: 'findColor';
+  target: number; // color index
+  choices: number[];
+}
+export interface FindShapeRound {
+  kind: 'findShape';
+  target: number; // shape index
+  choices: number[];
+  tint: number; // all shapes in the round share this color
+}
+export interface OddRound {
+  kind: 'oddOne';
+  items: { shape: number; color: number }[];
+  odd: number; // index of the one that is different
 }
 export interface AddRound {
   kind: 'add';
@@ -28,7 +48,7 @@ export interface AddRound {
   answer: number;
   choices: string[];
 }
-export type Round = FindRound | CountRound | PatternRound | AddRound;
+export type Round = FindRound | CountRound | PatternRound | AddRound | FindColorRound | FindShapeRound | OddRound;
 
 export const ROUNDS_PER_DIVE = 5;
 
@@ -47,14 +67,34 @@ export function shuffle<T>(arr: T[], rng: Rng): T[] {
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 const levelCfg = {
-  1: { numMax: 5, letters: 6, choices: 3, countMax: 3, sumMax: 3, motifs: ['AB'] },
-  2: { numMax: 10, letters: 13, choices: 4, countMax: 5, sumMax: 5, motifs: ['AB', 'AAB', 'ABB'] },
-  3: { numMax: 10, letters: 26, choices: 5, countMax: 10, sumMax: 10, motifs: ['AB', 'AAB', 'ABB', 'ABC'] },
+  1: { numMax: 5, letters: 6, choices: 3, countMax: 3, sumMax: 3, motifs: ['AB'],
+    colorsN: 3, shapesN: 3, oddMode: 'color', oddItems: 4 },
+  2: { numMax: 10, letters: 13, choices: 4, countMax: 5, sumMax: 5, motifs: ['AB', 'AAB', 'ABB'],
+    colorsN: 4, shapesN: 5, oddMode: 'shape', oddItems: 4 },
+  3: { numMax: 10, letters: 26, choices: 5, countMax: 10, sumMax: 10, motifs: ['AB', 'AAB', 'ABB', 'ABC'],
+    colorsN: 6, shapesN: 6, oddMode: 'both', oddItems: 5 },
 } as const;
 
-/** One of each kind per dive, in random order. */
+/** Skill families: each dive touches numbers, letters, colors/shapes and logic. */
+export const FAMILIES: Record<string, RoundKind[]> = {
+  math: ['findNumber', 'count', 'add'],
+  letters: ['findLetter'],
+  visual: ['findColor', 'findShape'],
+  logic: ['pattern', 'patternShape', 'oddOne'],
+};
+export const ALL_KINDS: RoundKind[] = Object.values(FAMILIES).flat();
+
+/** Five distinct rounds: one from each family, plus one more, in random order. */
 export function planDive(rng: Rng = Math.random): RoundKind[] {
-  return shuffle<RoundKind>(['findNumber', 'findLetter', 'count', 'pattern', 'add'], rng);
+  const picks: RoundKind[] = [
+    pick(FAMILIES.math, rng),
+    'findLetter',
+    pick(FAMILIES.visual, rng),
+    pick(FAMILIES.logic, rng),
+  ];
+  const rest = ALL_KINDS.filter((k) => !picks.includes(k));
+  picks.push(pick(rest, rng));
+  return shuffle(picks, rng);
 }
 
 export function makeRound(kind: RoundKind, level: Level, rng: Rng = Math.random): Round {
@@ -76,7 +116,8 @@ export function makeRound(kind: RoundKind, level: Level, rng: Rng = Math.random)
       const target = randInt(1, cfg.countMax, rng);
       return { kind, target, bubbles: Math.min(target + 3, 13) };
     }
-    case 'pattern': {
+    case 'pattern':
+    case 'patternShape': {
       const motif = pick(cfg.motifs, rng);
       const kinds = Array.from(new Set(motif.split('')));
       const colors = shuffle([0, 1, 2, 3], rng).slice(0, kinds.length);
@@ -89,7 +130,41 @@ export function makeRound(kind: RoundKind, level: Level, rng: Rng = Math.random)
       const shown = full.slice(0, len);
       const answer = full[len];
       const distract = shuffle([0, 1, 2, 3].filter((c) => c !== answer), rng).slice(0, 2);
-      return { kind, shown, answer, choices: shuffle([answer, ...distract], rng) };
+      return {
+        kind,
+        shown,
+        answer,
+        choices: shuffle([answer, ...distract], rng),
+        tint: kind === 'patternShape' ? randInt(0, 3, rng) : 0,
+      };
+    }
+    case 'findColor': {
+      const pool = Array.from({ length: cfg.colorsN }, (_, i) => i);
+      const target = pick(pool, rng);
+      const others = shuffle(pool.filter((p) => p !== target), rng).slice(0, cfg.choices - 1);
+      return { kind, target, choices: shuffle([target, ...others], rng) };
+    }
+    case 'findShape': {
+      const pool = Array.from({ length: cfg.shapesN }, (_, i) => i);
+      const target = pick(pool, rng);
+      const others = shuffle(pool.filter((p) => p !== target), rng).slice(0, cfg.choices - 1);
+      return { kind, target, choices: shuffle([target, ...others], rng), tint: randInt(0, 3, rng) };
+    }
+    case 'oddOne': {
+      const shape = randInt(0, cfg.shapesN - 1, rng);
+      const color = randInt(0, cfg.colorsN - 1, rng);
+      const mode = cfg.oddMode === 'both' ? pick(['color', 'shape'], rng) : cfg.oddMode;
+      let oddShape = shape;
+      let oddColor = color;
+      if (mode === 'color') {
+        oddColor = pick(Array.from({ length: cfg.colorsN }, (_, i) => i).filter((c) => c !== color), rng);
+      } else {
+        oddShape = pick(Array.from({ length: cfg.shapesN }, (_, i) => i).filter((c) => c !== shape), rng);
+      }
+      const odd = randInt(0, cfg.oddItems - 1, rng);
+      const items = Array.from({ length: cfg.oddItems }, (_, i) =>
+        i === odd ? { shape: oddShape, color: oddColor } : { shape, color });
+      return { kind, items, odd };
     }
     case 'add': {
       let a: number, b: number;

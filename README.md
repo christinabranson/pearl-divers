@@ -18,9 +18,11 @@ Add `?reset` to the URL to wipe the saved game.
 
 ## The loop
 
-1. **Dive** – 5 short rounds, one of each kind, in random order:
+1. **Dive** – 5 short, different rounds in random order, always touching every
+   skill family (numbers, letters, colors/shapes, logic). Round kinds:
    find the number · find the letter · pop N bubbles (counting) ·
-   what comes next (color patterns) · add with pictures (tap the fish to count them).
+   add with pictures (tap the fish to count them) · find the color · find the shape ·
+   what comes next (color patterns *and* shape patterns) · which one is different?
    Wrong taps never cost anything; after two misses the right answer glows.
    Every round is read aloud (browser speech); the speaker button repeats it.
 2. **Catch** – a cut scene where the sub vacuums up a fish. Each fish has a name
@@ -29,7 +31,12 @@ Add `?reset` to the URL to wipe the saved game.
 4. **Shop** – spend pearls on decorations by *counting pearls* into the price.
 
 Difficulty adapts quietly (levels 1-3) from how many misses a dive had; see
-`src/rounds.ts` (`levelCfg`, `adaptLevel`).
+`src/rounds.ts` (`levelCfg`, `adaptLevel`). Level 1 uses 3 colors/shapes and
+"odd one" differs by color only; level 2 adds shapes; level 3 uses 6 colors and
+6 shapes and mixes both.
+
+To test a specific round order, set `window.__pearlPlan = ['oddOne', ...]` before
+starting the Dive scene.
 
 ## Code map
 

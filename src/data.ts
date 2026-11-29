@@ -69,8 +69,10 @@ export const decorById = (id: string): DecorDef =>
   DECOR.find((d) => d.id === id) ?? DECOR[0];
 
 // Pattern colors (also used for color words)
-export const COLORS = ['#e8383d', '#3b82f6', '#ffd23f', '#3ccf6f'];
-export const COLOR_NAMES = ['red', 'blue', 'yellow', 'green'];
+export const COLORS = ['#e8383d', '#3b82f6', '#ffd23f', '#3ccf6f', '#a35de8', '#ff8f3a'];
+export const COLOR_NAMES = ['red', 'blue', 'yellow', 'green', 'purple', 'orange'];
+
+export const SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'diamond'];
 
 export const NUM_WORDS = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',

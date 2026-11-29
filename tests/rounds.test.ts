@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { makeRound, planDive, adaptLevel, type Level, type RoundKind } from '../src/rounds';
+import { makeRound, planDive, adaptLevel, ALL_KINDS, FAMILIES, type Level } from '../src/rounds';
 
 // seeded rng so failures are reproducible
 function rng(seed: number) {
@@ -9,12 +9,56 @@ function rng(seed: number) {
   };
 }
 const levels: Level[] = [1, 2, 3];
-const kinds: RoundKind[] = ['findNumber', 'findLetter', 'count', 'pattern', 'add'];
 
 describe('round generation', () => {
-  it('plans one of each kind per dive', () => {
-    for (let s = 0; s < 50; s++) {
-      expect([...planDive(rng(s))].sort()).toEqual([...kinds].sort());
+  it('plans five distinct rounds covering every skill family', () => {
+    const seen = new Set<string>();
+    for (let s = 0; s < 300; s++) {
+      const plan = planDive(rng(s));
+      expect(plan.length).toBe(5);
+      expect(new Set(plan).size).toBe(5);
+      expect(plan).toContain('findLetter');
+      for (const fam of Object.values(FAMILIES)) expect(plan.some((k) => fam.includes(k))).toBe(true);
+      plan.forEach((k) => seen.add(k));
+    }
+    // every kind is reachable
+    expect([...seen].sort()).toEqual([...ALL_KINDS].sort());
+  });
+
+  it('find color / find shape: target among distinct in-range choices', () => {
+    for (const level of levels) for (let s = 0; s < 300; s++) {
+      const c = makeRound('findColor', level, rng(s));
+      if (c.kind !== 'findColor') throw new Error('kind');
+      expect(c.choices).toContain(c.target);
+      expect(new Set(c.choices).size).toBe(c.choices.length);
+      const maxC = level === 1 ? 3 : level === 2 ? 4 : 6;
+      c.choices.forEach((v) => { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(maxC); });
+      expect(c.choices.length).toBe(level === 1 ? 3 : level === 2 ? 4 : 5);
+
+      const h = makeRound('findShape', level, rng(s + 7));
+      if (h.kind !== 'findShape') throw new Error('kind');
+      expect(h.choices).toContain(h.target);
+      expect(new Set(h.choices).size).toBe(h.choices.length);
+      const maxS = level === 1 ? 3 : level === 2 ? 5 : 6;
+      h.choices.forEach((v) => { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(maxS); });
+      expect(h.choices.length).toBe(level === 1 ? 3 : level === 2 ? 4 : 5);
+    }
+  });
+
+  it('odd one out: exactly one item differs, in the way the level allows', () => {
+    for (const level of levels) for (let s = 0; s < 500; s++) {
+      const r = makeRound('oddOne', level, rng(s));
+      if (r.kind !== 'oddOne') throw new Error('kind');
+      const base = r.items[(r.odd + 1) % r.items.length];
+      const differs = r.items.map((it) => it.shape !== base.shape || it.color !== base.color);
+      expect(differs.filter(Boolean).length).toBe(1);
+      expect(differs[r.odd]).toBe(true);
+      const odd = r.items[r.odd];
+      if (level === 1) expect(odd.shape).toBe(base.shape); // color only
+      if (level === 2) expect(odd.color).toBe(base.color); // shape only
+      // never both at once
+      expect(odd.shape !== base.shape && odd.color !== base.color).toBe(false);
+      expect(r.items.length).toBe(level === 3 ? 5 : 4);
     }
   });
 
@@ -60,10 +104,10 @@ describe('round generation', () => {
     }
   });
 
-  it('pattern rounds: answer continues the motif, exactly one correct choice, shown fits the card', () => {
-    for (const level of levels) for (let s = 0; s < 500; s++) {
-      const r = makeRound('pattern', level, rng(s));
-      if (r.kind !== 'pattern') throw new Error('kind');
+  it('pattern rounds (colors and shapes): answer continues the motif, one correct choice, fits the card', () => {
+    for (const level of levels) for (const kind of ['pattern', 'patternShape'] as const) for (let s = 0; s < 500; s++) {
+      const r = makeRound(kind, level, rng(s));
+      if (r.kind !== kind) throw new Error('kind');
       expect(r.shown.length).toBeLessThanOrEqual(7);
       expect(r.choices).toContain(r.answer);
       expect(new Set(r.choices).size).toBe(r.choices.length);
