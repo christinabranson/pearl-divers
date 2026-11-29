@@ -1,0 +1,154 @@
+import Phaser from 'phaser';
+import { DECOR, MAX_DECOR, numWord, type DecorDef } from '../data';
+import { audio } from '../audio';
+import { state, save } from '../save';
+import { PearlCounter, burst, fadeIn, goto, homeButton, pixelText, sparkle } from '../ui';
+
+const SLOTS: { id: string; x: number; y: number }[] = [
+  { id: 'rock', x: 60, y: 99 },
+  { id: 'seaweed', x: 160, y: 99 },
+  { id: 'starfish', x: 260, y: 99 },
+  { id: 'shell', x: 110, y: 171 },
+  { id: 'chest', x: 210, y: 171 },
+];
+
+export class ShopScene extends Phaser.Scene {
+  private counter!: PearlCounter;
+  private crab!: Phaser.GameObjects.Image;
+  private overlay: Phaser.GameObjects.GameObject[] = [];
+  private busy = false;
+  private items: { def: DecorDef; img: Phaser.GameObjects.Image }[] = [];
+
+  constructor() {
+    super('Shop');
+  }
+
+  create(): void {
+    fadeIn(this);
+    this.busy = false;
+    this.overlay = [];
+    this.items = [];
+    this.add.image(160, 120, 'bg_shop');
+
+    this.counter = new PearlCounter(this, 36, 12);
+    this.counter.container.setDepth(40);
+    homeButton(this, () => goto(this, 'Tank')).setDepth(40);
+
+    this.crab = this.add.image(40, 199, 'fish_crab').setOrigin(0.5, 1).setScale(2.2).setFlipX(true).setDepth(20);
+    this.tweens.add({ targets: this.crab, y: 196, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+
+    for (const slot of SLOTS) {
+      const def = DECOR.find((d) => d.id === slot.id)!;
+      const item = this.add.image(slot.x, slot.y, def.tex).setOrigin(0.5, 1).setScale(1.7).setDepth(10);
+      this.items.push({ def, img: item });
+      item.setInteractive({ useHandCursor: true });
+      item.input!.hitArea.setTo(-10, -10, item.width + 20, item.height + 24);
+      item.on('pointerdown', () => this.tapItem(def, item));
+      // price shown as pearls (count them!)
+      const w = (def.price - 1) * 12;
+      for (let i = 0; i < def.price; i++) {
+        this.add.image(slot.x - w / 2 + i * 12, slot.y + 8, 'pearl').setDepth(11);
+      }
+    }
+    this.refreshItems();
+    this.time.delayedCall(400, () => audio.speak('Welcome to the shop!'));
+  }
+
+  private refreshItems(): void {
+    for (const { def, img } of this.items) img.setAlpha(state.pearls < def.price ? 0.75 : 1);
+  }
+
+  private crabSays(text: string): void {
+    audio.speak(text);
+    this.tweens.add({ targets: this.crab, angle: { from: -6, to: 6 }, duration: 110, yoyo: true, repeat: 3, onComplete: () => this.crab.setAngle(0) });
+  }
+
+  private tapItem(def: DecorDef, item: Phaser.GameObjects.Image): void {
+    if (this.busy) return;
+    const have = state.pearls;
+    if (state.decor.length >= MAX_DECOR) {
+      this.crabSays('Your tank is full of decorations!');
+      return;
+    }
+    if (have < def.price) {
+      const need = def.price - have;
+      audio.wrong();
+      this.tweens.add({ targets: item, x: item.x + 4, duration: 60, yoyo: true, repeat: 3 });
+      this.crabSays(`That costs ${numWord(def.price)}. You need ${numWord(need)} more. Let's go diving!`);
+      return;
+    }
+    this.openBuy(def);
+  }
+
+  private openBuy(def: DecorDef): void {
+    this.busy = true;
+    const keep = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+      this.overlay.push(o);
+      return o;
+    };
+    const dim = keep(this.add.rectangle(160, 120, 320, 240, 0x07182c, 0.92).setDepth(100));
+    dim.setInteractive();
+    dim.on('pointerdown', () => this.closeBuy());
+
+    const item = keep(this.add.image(160, 88, def.tex).setScale(3.4).setDepth(101));
+    this.tweens.add({ targets: item, y: 84, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const tag = keep(pixelText(this, String(def.price), 160, 36, 4, 0xffe14a));
+    tag.setDepth(101);
+
+    let paid = 0;
+    const n = def.price;
+    const sp = 34;
+    for (let i = 0; i < n; i++) {
+      const x = 160 + (i - (n - 1) / 2) * sp;
+      const pearl = keep(this.add.image(x, 168, 'pearl').setScale(2.8).setDepth(102));
+      pearl.setInteractive(new Phaser.Geom.Circle(5.5, 5.5, 6), Phaser.Geom.Circle.Contains);
+      this.tweens.add({ targets: pearl, y: 164, duration: 500, delay: i * 80, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      pearl.once('pointerdown', () => {
+        paid++;
+        audio.tick(paid - 1);
+        audio.speak(numWord(paid));
+        this.counter.setValue(state.pearls - paid);
+        pearl.disableInteractive();
+        this.tweens.killTweensOf(pearl);
+        this.tweens.add({
+          targets: pearl, x: 160, y: 96, scale: 1, alpha: 0.2, duration: 380, ease: 'Quad.inOut',
+          onComplete: () => {
+            burst(this, 160, 90, 4);
+            if (paid === n) this.complete(def);
+          },
+        });
+      });
+    }
+    this.crabSays(`${def.name}. That costs ${numWord(n)}. Tap each pearl to pay!`);
+  }
+
+  private complete(def: DecorDef): void {
+    state.pearls -= def.price;
+    let x = 40 + Math.round(Math.random() * 240);
+    for (let tries = 0; tries < 40; tries++) {
+      const cand = 30 + Math.round(Math.random() * 260);
+      if (state.decor.every((d) => Math.abs(d.x - cand) >= 38)) {
+        x = cand;
+        break;
+      }
+    }
+    state.decor.push({ id: def.id, x, y: 186 + Math.round(Math.random() * 12) });
+    save();
+    this.counter.setValue(state.pearls);
+    audio.fanfare();
+    sparkle(this, 160, 88, 14);
+    this.crabSays(`You got a ${def.name}! It is in your tank!`);
+    this.time.delayedCall(1700, () => this.closeBuy());
+  }
+
+  private closeBuy(): void {
+    for (const o of this.overlay) {
+      this.tweens.killTweensOf(o);
+      o.destroy();
+    }
+    this.overlay = [];
+    this.counter.setValue(state.pearls);
+    this.busy = false;
+    this.refreshItems();
+  }
+}

@@ -1,0 +1,51 @@
+# Pearl Dive
+
+A retro, 90s-style math / letters / patterns game for toddlers, inspired by the
+feel of 1990s edutainment (dive, earn, decorate a fish tank). All art, sound and
+characters are original and generated in code: **no image or audio assets**.
+
+## Run
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # round-generation + difficulty unit tests
+npm run build      # production build -> dist/ (deploy to Vercel as a static site)
+npm run single     # one self-contained dist/index.html (easy to share/preview)
+```
+
+Add `?reset` to the URL to wipe the saved game.
+
+## The loop
+
+1. **Dive** – 5 short rounds, one of each kind, in random order:
+   find the number · find the letter · pop N bubbles (counting) ·
+   what comes next (color patterns) · add with pictures (tap the fish to count them).
+   Wrong taps never cost anything; after two misses the right answer glows.
+   Every round is read aloud (browser speech); the speaker button repeats it.
+2. **Catch** – a cut scene where the sub vacuums up a fish. Each fish has a name
+   and a letter ("R is for red fish").
+3. **Tank** – tap water to feed, tap a fish to hear its name, drag decorations.
+4. **Shop** – spend pearls on decorations by *counting pearls* into the price.
+
+Difficulty adapts quietly (levels 1-3) from how many misses a dive had; see
+`src/rounds.ts` (`levelCfg`, `adaptLevel`).
+
+## Code map
+
+| File | What it does |
+| --- | --- |
+| `src/rounds.ts` | Pure round generators + adaptive difficulty (unit tested) |
+| `src/data.ts` | Species, decorations, colors, number words, phrases |
+| `src/sprites.ts` | Pixel-art generator (creatures, objects, backdrops, 5x7 bitmap font) |
+| `src/audio.ts` | Synth sfx, soft generative music, speech |
+| `src/save.ts` | localStorage save |
+| `src/ui.ts` | Pixel text, panels/buttons, pearl counter, effects |
+| `src/scenes/*` | Title, Tank, Dive, Catch, Shop |
+
+## Ideas not built yet
+
+- Parent corner (pick skills, session length, reset)
+- Record your own voice for the prompts
+- Lowercase letters / letter matching, more decorations and fish
+- Installable PWA + offline cache

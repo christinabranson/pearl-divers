@@ -1,0 +1,151 @@
+// Tiny sound engine: synthesized sfx + a soft generative loop + browser speech.
+// Everything is generated at runtime, so there are no audio files to ship.
+import { state, save } from './save';
+
+class AudioSys {
+  private ctx?: AudioContext;
+  private master?: GainNode;
+  private musicTimer?: number;
+  private step = 0;
+  private voice: SpeechSynthesisVoice | null = null;
+
+  unlock(): void {
+    if (!this.ctx) {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = state.muted ? 0 : 0.8;
+      this.master.connect(this.ctx.destination);
+      this.pickVoice();
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.onvoiceschanged = () => this.pickVoice();
+      }
+      this.startMusic();
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  get muted(): boolean {
+    return state.muted;
+  }
+
+  setMuted(m: boolean): void {
+    state.muted = m;
+    save();
+    if (this.master) this.master.gain.value = m ? 0 : 0.8;
+    if (m && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+
+  private pickVoice(): void {
+    if (!('speechSynthesis' in window)) return;
+    const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('en'));
+    this.voice =
+      voices.find((v) => /samantha|karen|zira|aria|jenny|google us english|female/i.test(v.name)) ??
+      voices[0] ??
+      null;
+  }
+
+  speak(text: string): void {
+    if (state.muted || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (this.voice) u.voice = this.voice;
+      u.lang = 'en-US';
+      u.rate = 0.85;
+      u.pitch = 1.25;
+      window.speechSynthesis.speak(u);
+    } catch {
+      /* speech is a nice-to-have */
+    }
+  }
+
+  private tone(freq: number, dur: number, type: OscillatorType, vol: number, delay = 0, slideTo?: number): void {
+    if (!this.ctx || !this.master) return;
+    const t0 = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(this.master);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  }
+
+  private noise(dur: number, vol: number, f0: number, f1: number, type: BiquadFilterType = 'bandpass'): void {
+    if (!this.ctx || !this.master) return;
+    const t0 = this.ctx.currentTime;
+    const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.setValueAtTime(f0, t0);
+    f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t0);
+  }
+
+  pop(): void {
+    this.noise(0.09, 0.5, 2400, 900, 'highpass');
+    this.tone(700, 0.08, 'sine', 0.18, 0, 320);
+  }
+  tap(): void {
+    this.tone(520, 0.06, 'triangle', 0.14);
+  }
+  wrong(): void {
+    this.tone(330, 0.2, 'sine', 0.16, 0, 230);
+  }
+  tick(i: number): void {
+    this.tone(392 * Math.pow(1.122, i), 0.12, 'triangle', 0.16);
+  }
+  good(): void {
+    [523, 659, 784].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.18, i * 0.07));
+  }
+  coin(): void {
+    this.tone(988, 0.07, 'square', 0.08);
+    this.tone(1319, 0.2, 'square', 0.08, 0.07);
+  }
+  whoosh(): void {
+    this.noise(0.7, 0.35, 300, 2200);
+  }
+  slurp(): void {
+    this.noise(0.6, 0.3, 1800, 350);
+    this.tone(500, 0.5, 'sine', 0.1, 0, 140);
+  }
+  eat(): void {
+    this.tone(440, 0.05, 'sine', 0.12);
+    this.tone(660, 0.06, 'sine', 0.1, 0.05);
+  }
+  fanfare(): void {
+    [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.28, 'square', 0.07, i * 0.1));
+    this.tone(1047, 0.5, 'triangle', 0.12, 0.4);
+  }
+
+  private startMusic(): void {
+    if (this.musicTimer || !this.ctx) return;
+    const penta = [262, 294, 330, 392, 440, 523, 587];
+    this.musicTimer = window.setInterval(() => {
+      if (!this.ctx || this.ctx.state !== 'running' || state.muted) return;
+      this.step++;
+      if (this.step % 8 === 0) this.tone(131, 1.6, 'triangle', 0.05);
+      if (Math.random() < 0.7) {
+        const f = penta[Math.floor(Math.random() * penta.length)];
+        this.tone(f, 1.1, 'triangle', 0.035);
+      }
+    }, 520);
+  }
+}
+
+export const audio = new AudioSys();

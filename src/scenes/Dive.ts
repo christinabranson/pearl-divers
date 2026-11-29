@@ -1,0 +1,461 @@
+import Phaser from 'phaser';
+import { COLOR_NAMES, OOPS, PRAISE, numWord } from '../data';
+import {
+  makeRound, planDive, adaptLevel, ROUNDS_PER_DIVE,
+  type Round, type RoundKind, type FindRound, type CountRound, type PatternRound, type AddRound,
+} from '../rounds';
+import { audio } from '../audio';
+import { state, save } from '../save';
+import {
+  PearlCounter, ambientBubbles, burst, fadeIn, goto, homeButton, iconButton, panel, pixelText, sparkle,
+} from '../ui';
+
+type Obj = Phaser.GameObjects.Container | Phaser.GameObjects.Image;
+
+interface Bub {
+  obj: Obj;
+  baseX: number;
+  baseY: number;
+  baseScale: number;
+  phase: number;
+  correct: boolean;
+  popped: boolean;
+  value: string;
+}
+
+const CARD_Y = 52;
+const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
+
+export class DiveScene extends Phaser.Scene {
+  private plan: RoundKind[] = [];
+  private idx = 0;
+  private round?: Round;
+  private misses = 0;
+  private missesLog: number[] = [];
+  private locked = false;
+  private bubbles: Bub[] = [];
+  private promptLayer!: Phaser.GameObjects.Container;
+  private counter!: PearlCounter;
+  private progress: Phaser.GameObjects.Image[] = [];
+  private sub!: Phaser.GameObjects.Image;
+  private hintTween?: Phaser.Tweens.Tween;
+  private hintArrow?: Phaser.GameObjects.Image;
+  private speakText = '';
+  private countDone = 0;
+  private countDots: { x: number; y: number }[] = [];
+  private qMark?: Phaser.GameObjects.Container;
+  private qSlot?: { x: number; y: number };
+  private fishIcons: Phaser.GameObjects.Image[] = [];
+  private counting = false;
+
+  constructor() {
+    super('Dive');
+  }
+
+  create(): void {
+    this.plan = planDive();
+    this.idx = 0;
+    this.missesLog = [];
+    this.bubbles = [];
+    this.progress = [];
+    fadeIn(this);
+
+    this.add.image(160, 120, 'bg_water');
+    ambientBubbles(this, 1);
+    this.add.image(160, 222, 'bg_sand').setDepth(5);
+
+    this.sub = this.add.image(40, 190, 'sub').setScale(1.15).setDepth(8);
+    this.tweens.add({ targets: this.sub, y: 184, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+
+    // prompt card + speaker (replays the spoken instruction)
+    const card = panel(this, 300, 58, 0x1b5a8e, 0x4a9ad6, 0x103a60);
+    card.setPosition(160, CARD_Y).setDepth(20);
+    this.promptLayer = this.add.container(0, 0).setDepth(22);
+    iconButton(this, 298, 30, 24, 18, 'ico_snd_on', () => audio.speak(this.speakText), { fill: 0x2b6cb0 }).setDepth(30);
+
+    // HUD
+    this.counter = new PearlCounter(this, 36, 12);
+    this.counter.container.setDepth(40);
+    for (let i = 0; i < ROUNDS_PER_DIVE; i++) {
+      this.progress.push(this.add.image(222 + i * 18, 12, 'pearl').setScale(1.4).setAlpha(0.3).setDepth(40));
+    }
+    homeButton(this, () => goto(this, 'Tank')).setDepth(40);
+
+    this.time.delayedCall(450, () => this.startRound());
+  }
+
+  // ----------------------------------------------------------- round flow
+
+  private startRound(): void {
+    this.clearRound();
+    this.locked = false;
+    this.misses = 0;
+    const kind = this.plan[this.idx];
+    const round = makeRound(kind, state.level);
+    this.round = round;
+    switch (round.kind) {
+      case 'findNumber':
+      case 'findLetter': this.showFind(round); break;
+      case 'count': this.showCount(round); break;
+      case 'pattern': this.showPattern(round); break;
+      case 'add': this.showAdd(round); break;
+    }
+  }
+
+  private clearRound(): void {
+    this.promptLayer.removeAll(true);
+    for (const b of this.bubbles) b.obj.destroy();
+    this.bubbles = [];
+    this.hintTween?.stop();
+    this.hintTween = undefined;
+    this.hintArrow?.destroy();
+    this.hintArrow = undefined;
+    this.fishIcons = [];
+    this.qMark = undefined;
+    this.qSlot = undefined;
+    this.counting = false;
+    this.countDone = 0;
+    this.countDots = [];
+  }
+
+  private say(text: string, delay = 350): void {
+    this.speakText = text;
+    this.time.delayedCall(delay, () => audio.speak(text));
+  }
+
+  private nextRound(): void {
+    this.missesLog.push(this.misses);
+    this.idx++;
+    if (this.idx >= ROUNDS_PER_DIVE) this.finishDive();
+    else this.startRound();
+  }
+
+  private finishDive(): void {
+    const next = adaptLevel({ level: state.level, streak: state.streak, struggle: state.struggle }, this.missesLog);
+    state.level = next.level;
+    state.streak = next.streak;
+    state.struggle = next.struggle;
+    state.dives++;
+    save();
+    this.clearRound();
+    audio.fanfare();
+    audio.speak('You finished your dive! Great job!');
+    sparkle(this, 160, 110, 14);
+    this.tweens.add({ targets: this.sub, x: 330, duration: 1400, delay: 500, ease: 'Quad.in', onStart: () => audio.whoosh() });
+    this.time.delayedCall(1900, () => goto(this, 'Catch'));
+  }
+
+  // --------------------------------------------------------- bubble helpers
+
+  private glyphBubble(x: number, y: number, label: string, scale: number): Phaser.GameObjects.Container {
+    const c = this.add.container(x, y).setDepth(15);
+    c.add(this.add.image(0, 0, 'bubble'));
+    c.add(pixelText(this, label, 0, 1, label.length > 1 ? 3 : 4, 0xffffff, 0x1b3f78));
+    c.setSize(58, 58).setScale(scale);
+    c.setInteractive({ useHandCursor: true });
+    return c;
+  }
+
+  private addBub(obj: Obj, x: number, y: number, scale: number, value: string, correct: boolean): Bub {
+    const b: Bub = { obj, baseX: x, baseY: y, baseScale: scale, phase: Math.random() * 6, correct, popped: false, value };
+    this.bubbles.push(b);
+    return b;
+  }
+
+  private rowPositions(n: number): { x: number; y: number }[] {
+    const spacing = n <= 1 ? 0 : Math.min(84, 232 / (n - 1));
+    return Array.from({ length: n }, (_, i) => ({
+      x: 160 + (i - (n - 1) / 2) * spacing,
+      y: 150 + (i % 2 ? 14 : -14),
+    }));
+  }
+
+  private choiceScale(n: number): number {
+    return n <= 3 ? 1.25 : n === 4 ? 1.1 : 1.0;
+  }
+
+  private popBub(b: Bub): void {
+    b.popped = true;
+    audio.pop();
+    burst(this, b.obj.x, b.obj.y, 8);
+    this.tweens.add({
+      targets: b.obj, scale: b.baseScale * 1.5, alpha: 0, duration: 140,
+      onComplete: () => b.obj.setVisible(false),
+    });
+  }
+
+  private wrong(b: Bub): void {
+    this.misses++;
+    audio.wrong();
+    audio.speak(pick(OOPS));
+    this.tweens.add({ targets: b.obj, x: b.obj.x + 5, duration: 55, yoyo: true, repeat: 3, onComplete: () => (b.obj.x = b.baseX) });
+    this.tweens.add({ targets: this.sub, angle: { from: -5, to: 5 }, duration: 80, yoyo: true, repeat: 2, onComplete: () => this.sub.setAngle(0) });
+    if (this.misses >= 2) this.hint();
+    if (this.round?.kind === 'add' && this.misses >= 1) this.countFish();
+  }
+
+  private hint(): void {
+    if (this.hintTween) return;
+    const c = this.bubbles.find((b) => b.correct && !b.popped);
+    if (!c) return;
+    this.hintTween = this.tweens.add({
+      targets: c.obj, scale: c.baseScale * 1.18, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.inOut',
+    });
+    this.hintArrow = this.add.image(c.baseX, c.baseY - 42, 'arrow').setScale(2).setDepth(30);
+    this.tweens.add({ targets: this.hintArrow, y: c.baseY - 36, duration: 350, yoyo: true, repeat: -1 });
+  }
+
+  /** Round solved: reward pearl, praise, move on. */
+  private solved(x: number, y: number, praise: string): void {
+    this.locked = true;
+    this.hintTween?.stop();
+    this.hintArrow?.destroy();
+    audio.good();
+    audio.speak(`${pick(PRAISE)} ${praise}`);
+    this.tweens.add({ targets: this.sub, y: this.sub.y - 12, duration: 160, yoyo: true });
+    this.flyPearl(x, y);
+    const slot = this.progress[this.idx];
+    if (slot) this.tweens.add({ targets: slot, alpha: 1, scale: 2.2, duration: 220, yoyo: true, onComplete: () => slot.setScale(1.4) });
+    this.time.delayedCall(1500, () => this.nextRound());
+  }
+
+  private flyPearl(x: number, y: number): void {
+    state.pearls++;
+    save();
+    audio.coin();
+    const p = this.add.image(x, y, 'pearl').setScale(2.4).setDepth(60);
+    this.tweens.add({
+      targets: p, y: y - 14, duration: 260, ease: 'Back.out',
+      onComplete: () => this.tweens.add({
+        targets: p, x: this.counter.worldX, y: this.counter.worldY, scale: 1.3, duration: 520, ease: 'Quad.inOut',
+        onComplete: () => {
+          p.destroy();
+          this.counter.setValue(state.pearls);
+          this.counter.bump();
+        },
+      }),
+    });
+  }
+
+  // ----------------------------------------------------------------- rounds
+
+  private showFind(r: FindRound): void {
+    this.promptLayer.add(pixelText(this, r.target, 160, CARD_Y, 5, 0xffe14a));
+    const n = r.choices.length;
+    const s = this.choiceScale(n);
+    this.rowPositions(n).forEach((p, i) => {
+      const v = r.choices[i];
+      const obj = this.glyphBubble(p.x, p.y, v, s);
+      const b = this.addBub(obj, p.x, p.y, s, v, v === r.target);
+      obj.on('pointerdown', () => this.tapChoice(b, () => {
+        this.popBub(b);
+        this.solved(p.x, p.y, r.kind === 'findNumber' ? numWord(Number(r.target)) + '!' : `${r.target}!`);
+      }));
+    });
+    this.say(r.kind === 'findNumber' ? `Pop the number ${numWord(Number(r.target))}!` : `Pop the letter ${r.target}!`);
+  }
+
+  private tapChoice(b: Bub, onRight: () => void): void {
+    if (this.locked || b.popped) return;
+    if (b.correct) onRight();
+    else this.wrong(b);
+  }
+
+  private showCount(r: CountRound): void {
+    this.promptLayer.add(pixelText(this, String(r.target), 52, CARD_Y, 5, 0xffe14a));
+    // progress dots
+    const rows = r.target > 5 ? 2 : 1;
+    const perRow = Math.ceil(r.target / rows);
+    this.countDots = [];
+    for (let i = 0; i < r.target; i++) {
+      const row = Math.floor(i / perRow);
+      const col = i % perRow;
+      const x = 110 + col * 24;
+      const y = rows === 1 ? CARD_Y : CARD_Y - 12 + row * 24;
+      this.countDots.push({ x, y });
+      this.promptLayer.add(this.add.image(x, y, 'mbub').setScale(2.2));
+    }
+    // scattered bubbles
+    const s = r.bubbles > 8 ? 0.85 : 1;
+    const pts: { x: number; y: number }[] = [];
+    let guard = 0;
+    while (pts.length < r.bubbles && guard++ < 600) {
+      const p = { x: 30 + Math.random() * 260, y: 108 + Math.random() * 82 };
+      const nearSub = p.x < 96 && p.y > 150;
+      if (!nearSub && pts.every((q) => Math.hypot(q.x - p.x, q.y - p.y) > 50 * s)) pts.push(p);
+    }
+    pts.forEach((p) => {
+      const img = this.add.image(p.x, p.y, 'bubble').setScale(s).setDepth(15);
+      img.setInteractive(new Phaser.Geom.Circle(24, 24, 27), Phaser.Geom.Circle.Contains);
+      const b = this.addBub(img, p.x, p.y, s, '', true);
+      img.on('pointerdown', () => {
+        if (this.locked || b.popped) return;
+        this.popBub(b);
+        this.countDone++;
+        audio.tick(this.countDone);
+        audio.speak(numWord(this.countDone));
+        const d = this.countDots[this.countDone - 1];
+        if (d) {
+          const pearl = this.add.image(d.x, d.y, 'pearl').setScale(0.6);
+          this.promptLayer.add(pearl);
+          this.tweens.add({ targets: pearl, scale: 1.7, duration: 200, ease: 'Back.out' });
+        }
+        if (this.countDone === r.target) {
+          this.locked = true;
+          for (const o of this.bubbles) {
+            if (o.popped) continue;
+            this.tweens.add({ targets: o.obj, y: o.obj.y - 40, alpha: 0, duration: 600, delay: 400 });
+          }
+          this.time.delayedCall(500, () => {
+            this.locked = false;
+            this.solved(p.x, p.y, `${numWord(r.target)}!`);
+          });
+        }
+      });
+    });
+    this.say(`Pop ${numWord(r.target)} ${r.target === 1 ? 'bubble' : 'bubbles'}!`);
+  }
+
+  private showPattern(r: PatternRound): void {
+    const slots = r.shown.length + 1;
+    const gap = 31;
+    const x0 = 160 - ((slots - 1) * gap) / 2;
+    r.shown.forEach((c, i) => {
+      this.promptLayer.add(this.add.image(x0 + i * gap, CARD_Y, `gem_${c}`).setScale(0.7));
+    });
+    const qx = x0 + (slots - 1) * gap;
+    this.qSlot = { x: qx, y: CARD_Y };
+    const box = this.add.graphics();
+    box.lineStyle(2, 0xffffff, 0.9).strokeRect(qx - 12, CARD_Y - 12, 24, 24);
+    this.promptLayer.add(box);
+    this.qMark = pixelText(this, '?', qx, CARD_Y, 2, 0xffe14a);
+    this.promptLayer.add(this.qMark);
+    this.tweens.add({ targets: this.qMark, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
+
+    const s = 1.5;
+    this.rowPositions(r.choices.length).forEach((p, i) => {
+      const c = r.choices[i];
+      const img = this.add.image(p.x, p.y, `gem_${c}`).setScale(s).setDepth(15);
+      img.setInteractive(new Phaser.Geom.Circle(18, 18, 20), Phaser.Geom.Circle.Contains);
+      const b = this.addBub(img, p.x, p.y, s, String(c), c === r.answer);
+      img.on('pointerdown', () => this.tapChoice(b, () => {
+        audio.pop();
+        burst(this, p.x, p.y, 6);
+        this.qMark?.setVisible(false);
+        if (this.qSlot) {
+          const fill = this.add.image(this.qSlot.x, this.qSlot.y, `gem_${c}`).setScale(0.2);
+          this.promptLayer.add(fill);
+          this.tweens.add({ targets: fill, scale: 0.7, duration: 250, ease: 'Back.out' });
+        }
+        b.popped = true;
+        this.tweens.add({ targets: img, alpha: 0, scale: 0.4, duration: 200 });
+        this.solved(p.x, p.y, `${COLOR_NAMES[c]}!`);
+      }));
+    });
+    this.say('What comes next?');
+  }
+
+  private showAdd(r: AddRound): void {
+    const sc = 0.78;
+    const iw = 23;
+    const ih = 16;
+    const colsA = Math.ceil(r.a / 3);
+    const colsB = Math.ceil(r.b / 3);
+    const wA = colsA * iw;
+    const wB = colsB * iw;
+    const gapW = 14;
+    const sign = 15;
+    const total = wA + gapW + sign + gapW + wB + gapW + sign + gapW + sign;
+    let x = 160 - total / 2;
+
+    const place = (n: number, startX: number, key: string) => {
+      const rows = Math.min(3, n);
+      for (let i = 0; i < n; i++) {
+        const col = Math.floor(i / 3);
+        const row = i % 3;
+        const px = startX + col * iw + iw / 2;
+        const py = CARD_Y - ((rows - 1) * ih) / 2 + row * ih;
+        const img = this.add.image(px, py, key).setScale(sc).setFlipX(true);
+        img.setInteractive(new Phaser.Geom.Rectangle(-4, -4, img.width + 8, img.height + 8), Phaser.Geom.Rectangle.Contains);
+        img.on('pointerdown', () => this.countFish());
+        this.promptLayer.add(img);
+        this.fishIcons.push(img);
+      }
+    };
+    place(r.a, x, 'fish_blue');
+    x += wA + gapW;
+    this.promptLayer.add(pixelText(this, '+', x + sign / 2, CARD_Y, 3, 0xffffff));
+    x += sign + gapW;
+    place(r.b, x, 'fish_red');
+    x += wB + gapW;
+    this.promptLayer.add(pixelText(this, '=', x + sign / 2, CARD_Y, 3, 0xffffff));
+    x += sign + gapW;
+    this.qSlot = { x: x + sign / 2, y: CARD_Y };
+    this.qMark = pixelText(this, '?', this.qSlot.x, CARD_Y, 3, 0xffe14a);
+    this.promptLayer.add(this.qMark);
+    this.tweens.add({ targets: this.qMark, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
+
+    const n = r.choices.length;
+    const s = this.choiceScale(n);
+    this.rowPositions(n).forEach((p, i) => {
+      const v = r.choices[i];
+      const obj = this.glyphBubble(p.x, p.y, v, s);
+      const b = this.addBub(obj, p.x, p.y, s, v, v === String(r.answer));
+      obj.on('pointerdown', () => this.tapChoice(b, () => {
+        this.popBub(b);
+        if (this.qMark && this.qSlot) {
+          this.qMark.setVisible(false);
+          const num = pixelText(this, String(r.answer), this.qSlot.x, CARD_Y, 3, 0x7dffa0);
+          this.promptLayer.add(num);
+        }
+        this.solved(p.x, p.y, `${numWord(r.a)} plus ${numWord(r.b)} is ${numWord(r.answer)}!`);
+      }));
+    });
+    this.say(`${numWord(r.a)} fish plus ${numWord(r.b)} fish. How many fish in all?`);
+  }
+
+  /** Tap a fish to count them all out loud, one at a time. */
+  private countFish(): void {
+    if (this.counting || this.locked) return;
+    this.counting = true;
+    const icons = this.fishIcons.slice();
+    icons.forEach((img, i) => {
+      this.time.delayedCall(i * 650, () => {
+        if (!img.active) return;
+        audio.tick(i);
+        audio.speak(numWord(i + 1));
+        this.tweens.add({ targets: img, y: img.y - 5, scale: 1.1, duration: 140, yoyo: true });
+      });
+    });
+    this.time.delayedCall(icons.length * 650 + 200, () => (this.counting = false));
+  }
+
+  update(time: number): void {
+    for (const b of this.bubbles) {
+      if (b.popped || !b.obj.active) continue;
+      if (this.hintTween && b.correct) continue;
+      b.obj.x = b.baseX + Math.sin(time / 900 + b.phase) * 4;
+      b.obj.y = b.baseY + Math.cos(time / 700 + b.phase) * 5;
+    }
+  }
+
+  /** Test helper: answer the current round correctly. */
+  debugSolve(): void {
+    const r = this.round;
+    if (!r || this.locked) return;
+    if (r.kind === 'count') {
+      this.bubbles.filter((b) => !b.popped).slice(0, r.target).forEach((b) => b.obj.emit('pointerdown'));
+    } else {
+      this.bubbles.find((b) => b.correct)?.obj.emit('pointerdown');
+    }
+  }
+
+  debugWrong(): void {
+    const b = this.bubbles.find((q) => !q.correct && !q.popped);
+    b?.obj.emit('pointerdown');
+  }
+
+  get debugRound(): Round | undefined {
+    return this.round;
+  }
+}

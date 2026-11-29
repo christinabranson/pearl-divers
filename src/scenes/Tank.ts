@@ -1,0 +1,212 @@
+import Phaser from 'phaser';
+import { decorById, speciesById, type Species } from '../data';
+import { audio } from '../audio';
+import { state, save } from '../save';
+import { PearlCounter, burst, fadeIn, goto, iconButton, pixelText, ambientBubbles } from '../ui';
+
+const SAND_TOP = 170; // y where the sand starts (water above, bar below)
+const BAR_Y = 206;
+
+interface Critter {
+  sp: Species;
+  name: string;
+  img: Phaser.GameObjects.Image;
+  tx: number;
+  ty: number;
+  speed: number;
+  phase: number;
+  eating: boolean;
+}
+
+export class TankScene extends Phaser.Scene {
+  private critters: Critter[] = [];
+  private flakes: Phaser.GameObjects.Image[] = [];
+  private labelTimer?: Phaser.Time.TimerEvent;
+  private label?: Phaser.GameObjects.Container;
+  private dragMoved = false;
+
+  constructor() {
+    super('Tank');
+  }
+
+  create(data?: { arrive?: boolean }): void {
+    this.critters = [];
+    this.flakes = [];
+    fadeIn(this);
+
+    this.add.image(160, 120, 'bg_water');
+    ambientBubbles(this, 1);
+    this.add.image(160, SAND_TOP + 22 - 4, 'bg_sand').setDepth(5);
+
+    // decorations (drag to rearrange)
+    state.decor.forEach((_d, i) => this.spawnDecor(i));
+
+    // creatures
+    state.fish.forEach((f, i) => {
+      const isNew = !!data?.arrive && i === state.fish.length - 1;
+      this.spawnFish(f.id, f.name, isNew);
+    });
+
+    // HUD
+    new PearlCounter(this, 36, 14).container.setDepth(40);
+    const snd = iconButton(this, 300, 16, 30, 22, state.muted ? 'ico_snd_off' : 'ico_snd_on', () => {
+      audio.setMuted(!audio.muted);
+      snd.destroy();
+      this.scene.restart();
+    }, { iconScale: 1 });
+    snd.setDepth(40);
+
+    // bottom bar
+    const bar = this.add.graphics().setDepth(30);
+    bar.fillStyle(0x07182c, 1).fillRect(0, BAR_Y, 320, 34);
+    bar.fillStyle(0x2b6cb0, 1).fillRect(0, BAR_Y, 320, 2);
+    iconButton(this, 92, 223, 72, 26, 'sub', () => goto(this, 'Dive'), { iconScale: 0.5, pulse: true, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40);
+    iconButton(this, 228, 223, 72, 26, 'chest', () => goto(this, 'Shop'), { iconScale: 0.85, fill: 0xb8743a, hi: 0xe0a060, lo: 0x7a4519 }).setDepth(40);
+
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.length === 0 && p.y > 28 && p.y < SAND_TOP - 6) this.dropFood(p.x);
+    });
+    this.input.on('drag', (_p: Phaser.Input.Pointer, obj: Phaser.GameObjects.Image, x: number, y: number) => {
+      this.dragMoved = true;
+      obj.x = Phaser.Math.Clamp(x, 14, 306);
+      obj.y = Phaser.Math.Clamp(y, SAND_TOP + 8, BAR_Y - 6);
+      obj.setDepth(6 + obj.y / 100);
+    });
+    this.input.on('dragend', (_p: Phaser.Input.Pointer, obj: Phaser.GameObjects.Image) => {
+      const idx = obj.getData('decorIndex') as number;
+      if (state.decor[idx]) {
+        state.decor[idx].x = Math.round(obj.x);
+        state.decor[idx].y = Math.round(obj.y);
+        save();
+      }
+      if (!this.dragMoved) audio.speak(String(obj.getData('decorName')));
+      else audio.tap();
+    });
+    this.input.on('dragstart', () => {
+      this.dragMoved = false;
+    });
+  }
+
+  private spawnDecor(i: number): void {
+    const d = state.decor[i];
+    const def = decorById(d.id);
+    const img = this.add.image(d.x, d.y, def.tex).setOrigin(0.5, 1).setScale(def.id === 'chest' || def.id === 'seaweed' ? 1.4 : 1.6);
+    img.setDepth(6 + d.y / 100);
+    img.setData('decorIndex', i);
+    img.setData('decorName', def.name);
+    img.setInteractive({ draggable: true, useHandCursor: true });
+    if (def.id === 'seaweed') {
+      this.tweens.add({ targets: img, angle: { from: -3, to: 3 }, duration: 1800 + i * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      img.setOrigin(0.5, 1);
+    }
+  }
+
+  private spawnFish(id: string, name: string, arriving: boolean): void {
+    const sp = speciesById(id);
+    const onSand = sp.shape === 'crab';
+    const x = 30 + Math.random() * 260;
+    const y = onSand ? SAND_TOP + 15 : 50 + Math.random() * 100;
+    const img = this.add.image(x, arriving ? -20 : y, `fish_${sp.id}`).setScale(sp.shape === 'long' ? 1.5 : 1.6);
+    img.setDepth(onSand ? 8 : 10);
+    img.setInteractive({ useHandCursor: true });
+    img.input!.hitArea.setTo(-6, -6, img.width + 12, img.height + 12);
+    const c: Critter = {
+      sp, name, img, tx: x, ty: y,
+      speed: onSand ? 12 : sp.shape === 'jelly' ? 9 : 16 + Math.random() * 14,
+      phase: Math.random() * 6, eating: false,
+    };
+    this.critters.push(c);
+    img.on('pointerdown', () => this.tapCritter(c));
+    if (arriving) {
+      this.tweens.add({ targets: img, y, duration: 900, ease: 'Bounce.out', onStart: () => audio.whoosh() });
+      burst(this, x, 30, 9);
+    }
+  }
+
+  private tapCritter(c: Critter): void {
+    audio.speak(`${c.name} the ${c.sp.name}. ${c.sp.letter}!`);
+    this.label?.destroy();
+    this.labelTimer?.remove();
+    const g = pixelText(this, c.sp.letter, c.img.x, c.img.y - 26, 4, 0xffe14a);
+    g.setDepth(45);
+    this.label = g;
+    this.tweens.add({ targets: g, y: g.y - 8, duration: 300, ease: 'Back.out' });
+    this.tweens.add({ targets: c.img, angle: { from: -12, to: 12 }, duration: 120, yoyo: true, repeat: 2, onComplete: () => c.img.setAngle(0) });
+    this.labelTimer = this.time.delayedCall(1700, () => {
+      g.destroy();
+      if (this.label === g) this.label = undefined;
+    });
+  }
+
+  private dropFood(x: number): void {
+    audio.tap();
+    for (let i = 0; i < 3; i++) {
+      const f = this.add.image(x + (i - 1) * 7, 34 + i * 3, 'flake').setScale(2).setDepth(20);
+      this.flakes.push(f);
+      this.tweens.add({
+        targets: f,
+        y: SAND_TOP + 4,
+        duration: 5200 + i * 300,
+        ease: 'Sine.in',
+        onUpdate: () => (f.x += Math.sin((this.time.now + i * 400) / 300) * 0.12),
+        onComplete: () => {
+          this.tweens.add({ targets: f, alpha: 0, duration: 800, onComplete: () => this.removeFlake(f) });
+        },
+      });
+    }
+  }
+
+  private removeFlake(f: Phaser.GameObjects.Image): void {
+    this.flakes = this.flakes.filter((q) => q !== f);
+    this.tweens.killTweensOf(f);
+    f.destroy();
+  }
+
+  update(time: number, delta: number): void {
+    const dt = delta / 1000;
+    for (const c of this.critters) {
+      const { sp, img } = c;
+      const onSand = sp.shape === 'crab';
+      // chase the nearest flake (fish only)
+      if (!onSand && this.flakes.length) {
+        let best: Phaser.GameObjects.Image | null = null;
+        let bd = 170;
+        for (const f of this.flakes) {
+          const d = Phaser.Math.Distance.Between(img.x, img.y, f.x, f.y);
+          if (d < bd) { bd = d; best = f; }
+        }
+        if (best) {
+          c.tx = best.x;
+          c.ty = best.y;
+          if (bd < 9) {
+            this.removeFlake(best);
+            audio.eat();
+            burst(this, img.x, img.y, 3);
+            this.tweens.add({ targets: img, scaleX: img.scaleX * 1.15, scaleY: img.scaleY * 1.15, duration: 90, yoyo: true });
+          }
+        }
+      }
+      const dx = c.tx - img.x;
+      const dy = c.ty - img.y;
+      const dist = Math.hypot(dx, dy);
+      const chasing = this.flakes.length > 0 && !onSand;
+      const sp_ = c.speed * (chasing ? 2.6 : 1);
+      if (dist > 3) {
+        img.x += (dx / dist) * sp_ * dt;
+        if (!onSand) img.y += (dy / dist) * sp_ * dt;
+        if (Math.abs(dx) > 1) img.setFlipX(dx > 0);
+      } else if (!chasing) {
+        c.tx = 24 + Math.random() * 272;
+        c.ty = onSand ? SAND_TOP + 15 : 40 + Math.random() * 120;
+      }
+      if (sp.shape === 'jelly') {
+        const s = 1.6 + Math.sin(time / 380 + c.phase) * 0.12;
+        img.setScale(1.6 - (s - 1.6) * 0.6, s);
+      } else if (!onSand) {
+        img.y += Math.sin(time / 320 + c.phase) * 0.12;
+      }
+    }
+  }
+
+}
+
