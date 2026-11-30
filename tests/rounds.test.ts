@@ -108,8 +108,16 @@ describe('round generation', () => {
     for (const level of levels) for (const kind of ['pattern', 'patternShape'] as const) for (let s = 0; s < 500; s++) {
       const r = makeRound(kind, level, rng(s));
       if (r.kind !== kind) throw new Error('kind');
-      expect(r.shown.length).toBeLessThanOrEqual(7);
+      expect(r.shown.length).toBe(level === 1 ? 3 : level === 2 ? 4 : 5);
       expect(r.choices).toContain(r.answer);
+      expect(r.choices.length).toBe(level === 3 ? 3 : 2);
+      // simple two-item repeat only: exactly two distinct items, alternating
+      expect(new Set([...r.shown, r.answer]).size).toBe(2);
+      [...r.shown, r.answer].forEach((c, i, a) => { if (i > 0) expect(c).not.toBe(a[i - 1]); });
+      // with two choices, the wrong one is the other item in the pattern
+      if (r.choices.length === 2) expect(r.choices).toContain(r.shown[0] === r.answer ? r.shown[1] : r.shown[0]);
+      // shape patterns use clearly different shapes (no square/diamond)
+      if (kind === 'patternShape') [...r.shown, r.answer, ...r.choices].forEach((c) => expect([0, 2, 3, 4]).toContain(c));
       expect(new Set(r.choices).size).toBe(r.choices.length);
       // some motif of length 2 or 3 must explain shown+answer
       const full = [...r.shown, r.answer];

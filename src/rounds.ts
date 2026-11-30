@@ -64,14 +64,19 @@ export function shuffle<T>(arr: T[], rng: Rng): T[] {
   return a;
 }
 
+// Pattern pools: indices into COLORS / SHAPES. Shapes avoid look-alikes
+// (circle, triangle, star, heart; square and diamond are left out for now).
+const COLOR_PATTERN_POOL = [0, 1, 2, 3];
+const SHAPE_PATTERN_POOL = [0, 2, 3, 4];
+
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 const levelCfg = {
-  1: { numMax: 5, letters: 6, choices: 3, countMax: 3, sumMax: 3, motifs: ['AB'],
+  1: { numMax: 5, letters: 6, choices: 3, countMax: 3, sumMax: 3, motifs: ['AB'], patLen: 3, patChoices: 2,
     colorsN: 3, shapesN: 3, oddMode: 'color', oddItems: 4 },
-  2: { numMax: 10, letters: 13, choices: 4, countMax: 5, sumMax: 5, motifs: ['AB', 'AAB', 'ABB'],
+  2: { numMax: 10, letters: 13, choices: 4, countMax: 5, sumMax: 5, motifs: ['AB'], patLen: 4, patChoices: 2,
     colorsN: 4, shapesN: 5, oddMode: 'shape', oddItems: 4 },
-  3: { numMax: 10, letters: 26, choices: 5, countMax: 10, sumMax: 10, motifs: ['AB', 'AAB', 'ABB', 'ABC'],
+  3: { numMax: 10, letters: 26, choices: 5, countMax: 10, sumMax: 10, motifs: ['AB'], patLen: 5, patChoices: 3,
     colorsN: 6, shapesN: 6, oddMode: 'both', oddItems: 5 },
 } as const;
 
@@ -118,23 +123,29 @@ export function makeRound(kind: RoundKind, level: Level, rng: Rng = Math.random)
     }
     case 'pattern':
     case 'patternShape': {
+      // Kept deliberately easy: a two-item repeat (A B A B ...), very distinct
+      // items, and only 2-3 choices. AAB / ABB / ABC motifs are still supported
+      // by the generator; add them back to `motifs` in levelCfg when she's ready.
       const motif = pick(cfg.motifs, rng);
       const kinds = Array.from(new Set(motif.split('')));
-      const colors = shuffle([0, 1, 2, 3], rng).slice(0, kinds.length);
+      const pool = kind === 'patternShape' ? SHAPE_PATTERN_POOL : COLOR_PATTERN_POOL;
+      const used = shuffle(pool, rng).slice(0, kinds.length);
       const map: Record<string, number> = {};
-      kinds.forEach((k, i) => (map[k] = colors[i]));
+      kinds.forEach((k, i) => (map[k] = used[i]));
       const m = motif.length;
-      const extra = randInt(0, m - 1, rng);
-      const len = m * 2 - 1 + extra;
+      const len = cfg.patLen;
       const full = Array.from({ length: len + 1 }, (_, i) => map[motif[i % m]]);
       const shown = full.slice(0, len);
       const answer = full[len];
-      const distract = shuffle([0, 1, 2, 3].filter((c) => c !== answer), rng).slice(0, 2);
+      // distractors: the other items from the pattern first, then anything else
+      const others = used.filter((c) => c !== answer);
+      const rest = shuffle(pool.filter((c) => !used.includes(c)), rng);
+      const choices = [answer, ...others, ...rest].slice(0, cfg.patChoices);
       return {
         kind,
         shown,
         answer,
-        choices: shuffle([answer, ...distract], rng),
+        choices: shuffle(choices, rng),
         tint: kind === 'patternShape' ? randInt(0, 3, rng) : 0,
       };
     }

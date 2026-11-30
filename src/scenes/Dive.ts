@@ -408,21 +408,25 @@ export class DiveScene extends Phaser.Scene {
   private showPattern(r: PatternRound): void {
     const isShape = r.kind === 'patternShape';
     const slots = r.shown.length + 1;
-    const gap = 31;
+    // few items now, so draw them big: 1.0 for short patterns, shrinking only if needed
+    const gap = Math.min(46, 232 / slots);
+    const sc = Math.min(1, (0.7 * gap) / 31);
     const x0 = 160 - ((slots - 1) * gap) / 2;
-    const item = (v: number, x: number, y: number, scale: number): Phaser.GameObjects.Image =>
+    const finalScale = isShape ? sc * 1.15 : sc;
+    const item = (v: number, x: number, y: number): Phaser.GameObjects.Image =>
       isShape
-        ? this.add.image(x, y, `shape_${SHAPES[v]}`).setTint(this.tintOf(r.tint)).setScale(scale * 1.15)
-        : this.add.image(x, y, `gem_${v}`).setScale(scale);
+        ? this.add.image(x, y, `shape_${SHAPES[v]}`).setTint(this.tintOf(r.tint)).setScale(finalScale)
+        : this.add.image(x, y, `gem_${v}`).setScale(finalScale);
     r.shown.forEach((c, i) => {
-      this.promptLayer.add(item(c, x0 + i * gap, CARD_Y, 0.7));
+      this.promptLayer.add(item(c, x0 + i * gap, CARD_Y));
     });
     const qx = x0 + (slots - 1) * gap;
     this.qSlot = { x: qx, y: CARD_Y };
     const box = this.add.graphics();
-    box.lineStyle(2, 0xffffff, 0.9).strokeRect(qx - 12, CARD_Y - 12, 24, 24);
+    const half = 17 * sc + 3;
+    box.lineStyle(2, 0xffffff, 0.9).strokeRect(qx - half, CARD_Y - half, half * 2, half * 2);
     this.promptLayer.add(box);
-    this.qMark = pixelText(this, '?', qx, CARD_Y, 2, 0xffe14a);
+    this.qMark = pixelText(this, '?', qx, CARD_Y, sc > 0.9 ? 3 : 2, 0xffe14a);
     this.promptLayer.add(this.qMark);
     this.tweens.add({ targets: this.qMark, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
 
@@ -433,14 +437,16 @@ export class DiveScene extends Phaser.Scene {
         this.popBub(b);
         this.qMark?.setVisible(false);
         if (this.qSlot) {
-          const fill = item(v, this.qSlot.x, this.qSlot.y, 0.2);
+          const fill = item(v, this.qSlot.x, this.qSlot.y).setScale(0.2);
           this.promptLayer.add(fill);
-          this.tweens.add({ targets: fill, scale: fill.scale * 3.5, duration: 250, ease: 'Back.out' });
+          this.tweens.add({ targets: fill, scale: finalScale, duration: 250, ease: 'Back.out' });
         }
         this.solved(x, y, `${isShape ? SHAPES[v] : COLOR_NAMES[v]}!`);
       },
     );
-    this.say('What comes next?');
+    // read the pattern out loud, then ask: "red. blue. red. What comes next?"
+    const words = r.shown.map((v) => (isShape ? SHAPES[v] : COLOR_NAMES[v]));
+    this.say(`${words.join('. ')}. What comes next?`);
   }
 
   private showAdd(r: AddRound): void {
