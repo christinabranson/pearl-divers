@@ -34,7 +34,7 @@ export function pixelText(
   return c;
 }
 
-/** A chunky beveled panel, drawn centered on (0,0). */
+/** A chunky beveled panel with a gold frame, drawn centered on (0,0). */
 export function panel(
   scene: Phaser.Scene,
   w: number,
@@ -47,9 +47,11 @@ export function panel(
   const x = -w / 2;
   const y = -h / 2;
   g.fillStyle(NAVY, 1).fillRect(x, y, w, h);
-  g.fillStyle(fill, 1).fillRect(x + 2, y + 2, w - 4, h - 4);
-  g.fillStyle(hi, 1).fillRect(x + 2, y + 2, w - 4, 2).fillRect(x + 2, y + 2, 2, h - 4);
-  g.fillStyle(lo, 1).fillRect(x + 2, y + h - 4, w - 4, 2).fillRect(x + w - 4, y + 2, 2, h - 4);
+  g.fillStyle(0xffd34d, 1).fillRect(x + 1, y + 1, w - 2, h - 2);
+  g.fillStyle(NAVY, 1).fillRect(x + 2, y + 2, w - 4, h - 4);
+  g.fillStyle(fill, 1).fillRect(x + 3, y + 3, w - 6, h - 6);
+  g.fillStyle(hi, 1).fillRect(x + 3, y + 3, w - 6, 2).fillRect(x + 3, y + 3, 2, h - 6);
+  g.fillStyle(lo, 1).fillRect(x + 3, y + h - 5, w - 6, 2).fillRect(x + w - 5, y + 3, 2, h - 6);
   return g;
 }
 

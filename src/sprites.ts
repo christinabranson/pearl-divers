@@ -207,26 +207,32 @@ export function speciesGrid(s: Species): Grid {
 
 function subGrid(): Grid {
   const g = new Grid(72, 44);
-  const body = '#ffcf3f', lo = '#e8a21c', hi = '#ffe36a', metal = '#8a96a8';
-  // tail fin + prop
-  for (let x = 3; x <= 12; x++) for (let y = Math.round(14 + (x - 3) * 0.6); y <= 26; y++) g.set(x, y, lo);
+  const body = '#ffc534', lo = '#e8932a', hi = '#ffe56b', metal = '#8a96a8', trim = '#ff8f3a';
+  // tail fin + propeller
+  for (let x = 3; x <= 12; x++) for (let y = Math.round(14 + (x - 3) * 0.6); y <= 26; y++) g.set(x, y, trim);
   g.rect(3, 22, 4, 33, metal);
-  // hull
+  g.rect(1, 20, 2, 24, '#c8d3e8');
+  g.rect(1, 31, 2, 35, '#c8d3e8');
+  // hull with a lit top, orange belly and a trim stripe
   g.ellipse(34, 26, 26, 12, (_x, _y, _dx, dy) => (dy < -0.5 ? hi : dy > 0.45 ? lo : body));
+  for (let x = 12; x <= 56; x++) if (g.get(x, 29)) g.set(x, 29, trim);
   // tower, periscope, lamp
   g.rect(28, 10, 42, 17, body);
   g.rect(28, 10, 42, 11, hi);
+  g.rect(28, 16, 42, 17, trim);
   g.rect(35, 3, 36, 10, metal);
   g.rect(35, 3, 42, 4, metal);
   g.rect(41, 2, 44, 5, '#fff6b8');
   // nozzle housing
   g.rect(30, 36, 37, 38, metal);
   // portholes
-  g.ellipse(23, 27, 2.5, 2.5, () => '#bfeaff');
-  g.ellipse(32, 27, 2.5, 2.5, () => '#bfeaff');
-  g.ellipse(45, 26, 6, 6, () => metal);
-  g.ellipse(45, 26, 4.4, 4.4, () => '#ffffff');
-  g.rect(46, 26, 47, 27, '#14243d');
+  for (const px of [15, 23, 31]) {
+    g.ellipse(px, 26, 3, 3, () => metal);
+    g.ellipse(px, 26, 2, 2, (_x, y) => (y < 26 ? '#ffffff' : '#bfeaff'));
+  }
+  g.ellipse(46, 26, 6.5, 6.5, () => metal);
+  g.ellipse(46, 26, 4.6, 4.6, () => '#ffffff');
+  g.rect(47, 26, 48, 27, '#14243d');
   g.outline(OUTLINE);
   return g;
 }
@@ -237,7 +243,9 @@ function pearlGrid(): Grid {
   g.set(3, 3, '#ffffff');
   g.set(4, 3, '#ffffff');
   g.set(3, 4, '#ffffff');
-  g.outline('#8a5c7a');
+  g.set(3, 5, '#ffffff');
+  g.set(7, 7, '#e9a6c4');
+  g.outline(OUTLINE);
   return g;
 }
 
@@ -450,7 +458,7 @@ function foodGrid(): Grid {
 
 function waterGrid(top: string, bottom: string, rays: boolean): Grid {
   const g = new Grid(W, H);
-  const bands = 16;
+  const bands = 12;
   const bandH = H / bands;
   const col = (b: number) => mix(top, bottom, b / (bands - 1));
   for (let y = 0; y < H; y++) {
@@ -458,21 +466,23 @@ function waterGrid(top: string, bottom: string, rays: boolean): Grid {
     const frac = y - b * bandH;
     for (let x = 0; x < W; x++) {
       let c = col(b);
+      // checkerboard dither across each band edge, 4px tall
       if (b > 0 && frac < 2 && (x + y) % 2 === 0) c = col(b - 1);
+      else if (b < bands - 1 && frac > bandH - 2 && (x + y) % 2 === 1) c = col(b + 1);
       g.set(x, y, c);
     }
   }
   if (rays) {
     for (let r = 0; r < 6; r++) {
-      const x0 = 10 + r * 56 + (r % 2) * 14;
-      const w = 12 + (r % 3) * 7;
-      for (let y = 0; y < H * 0.85; y++) {
-        const fade = 1 - y / (H * 0.85);
-        const sx = Math.round(x0 + y * 0.32);
+      const x0 = 10 + r * 52 + (r % 2) * 16;
+      const w = 14 + (r % 3) * 8;
+      for (let y = 0; y < H * 0.9; y++) {
+        const fade = 1 - y / (H * 0.9);
+        const sx = Math.round(x0 + y * 0.3);
         for (let x = sx; x < sx + w; x++) {
-          if ((x + y) % 2 === 0 && rnd(x * 7 + y) < fade * 0.9) {
+          if ((x + y) % 2 === 0 && rnd(x * 7 + y) < fade * 0.95) {
             const c = g.get(x, y);
-            if (c) g.set(x, y, lighten(c, 0.1));
+            if (c) g.set(x, y, lighten(c, 0.14));
           }
         }
       }
@@ -483,21 +493,45 @@ function waterGrid(top: string, bottom: string, rays: boolean): Grid {
     const edge = 4 + Math.round(Math.sin(x * 0.16) * 1.6 + Math.sin(x * 0.07) * 1.2);
     for (let y = 0; y < edge; y++) {
       const c = g.get(x, y);
-      if (c) g.set(x, y, lighten(c, 0.28));
+      if (c) g.set(x, y, lighten(c, 0.3));
     }
   }
-  // soft plant silhouettes at the sides
-  for (const [x0, h] of [[16, 120], [44, 80], [276, 100], [302, 140]] as const) {
-    for (let y = H - 1; y >= H - h; y--) {
-      const t = (H - 1 - y) / h;
-      const x = x0 + Math.sin(t * 5 + x0) * 5 * t;
-      const half = Math.round(3.5 * (1 - t) + 0.5);
-      for (let k = -half; k <= half; k++) {
-        const c = g.get(x + k, y);
-        if (c) g.set(x + k, y, shade(c, 0.82));
+  // two layers of rolling hills, each darker and nearer than the last
+  const layers: [number, number, number, number, number][] = [
+    [150, 8, 23, 1.2, 0.8],
+    [168, 9, 17, 3.0, 0.64],
+  ];
+  for (const [y0, amp, per, ph, f] of layers) {
+    for (let x = 0; x < W; x++) {
+      const h = Math.round(y0 - amp * Math.sin(x / per + ph) - amp * 0.5 * Math.sin(x / (per * 0.37) + ph * 2));
+      for (let y = h; y < H; y++) {
+        const c = g.get(x, y);
+        if (c) g.set(x, y, shade(c, y === h ? f + 0.12 : f));
       }
     }
   }
+  // kelp: far (soft) and near (bolder, with highlights and side leaves)
+  const kelp = (x0: number, h: number, dark: string, light: string, sway: number, mixAmt: number) => {
+    for (let k = 0; k < h; k++) {
+      const y = H - 1 - k;
+      const off = Math.round(Math.sin((k + x0) / 5) * 2 * sway);
+      const wdt = k > 2 ? 3 : 2;
+      for (let i = 0; i < wdt; i++) {
+        const c = g.get(x0 + off + i, y);
+        if (c) g.set(x0 + off + i, y, mix(c, i === 0 && k % 2 === 0 ? light : dark, mixAmt));
+      }
+      if (k % 11 === 6) {
+        for (let i = 0; i < 3; i++) {
+          const a = g.get(x0 + off + wdt + i, y);
+          if (a) g.set(x0 + off + wdt + i, y, mix(a, dark, mixAmt));
+          const b2 = g.get(x0 + off - 1 - i, y - 4);
+          if (b2) g.set(x0 + off - 1 - i, y - 4, mix(b2, dark, mixAmt));
+        }
+      }
+    }
+  };
+  for (const [x, h] of [[18, 110], [34, 78], [262, 100], [290, 130], [306, 72]] as const) kelp(x, h, '#0f6e6a', '#2fa58f', 1, 0.7);
+  for (const [x, h] of [[8, 58], [48, 46], [240, 52], [276, 64]] as const) kelp(x, h, '#12806f', '#4cc79a', 1.2, 0.8);
   return g;
 }
 
@@ -507,10 +541,11 @@ function sandGrid(): Grid {
     const y0 = 8 + Math.round(Math.sin(x * 0.07) * 3 + Math.sin(x * 0.19) * 1.5);
     for (let y = y0; y < 44; y++) {
       const r = rnd(x * 91 + y * 17);
-      let c = '#e9c97c';
-      if (r < 0.12) c = '#cfae5c';
-      else if (r > 0.94) c = '#f6dfa0';
-      if (y === y0) c = '#f6dfa0';
+      const depth = y - y0;
+      let c = depth < 6 ? '#e9c37a' : depth < 16 ? '#d9a85f' : '#b98448';
+      if (r < 0.1) c = depth < 6 ? '#cfae5c' : '#a77540';
+      else if (r > 0.94) c = depth < 6 ? '#f6dd9b' : '#e9c37a';
+      if (y === y0) c = '#f6dd9b';
       g.set(x, y, c);
     }
   }
@@ -621,7 +656,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   speakerGrid(true).toTexture(scene, 'ico_snd_on');
   speakerGrid(false).toTexture(scene, 'ico_snd_off');
   foodGrid().toTexture(scene, 'flake');
-  waterGrid('#6fe0d6', '#134a8c', true).toTexture(scene, 'bg_water');
+  waterGrid('#8fdfe6', '#102a55', true).toTexture(scene, 'bg_water');
   waterGrid('#2b86c4', '#08193a', true).toTexture(scene, 'bg_deep');
   sandGrid().toTexture(scene, 'bg_sand');
   shopGrid().toTexture(scene, 'bg_shop');

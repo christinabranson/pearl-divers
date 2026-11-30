@@ -71,10 +71,17 @@ export class TankScene extends Phaser.Scene {
     snd.on('pointerup', cancelHold);
     snd.setDepth(40);
 
-    // bottom bar
+    // bottom bar + purple tank bezel with gold rivets
     const bar = this.add.graphics().setDepth(30);
-    bar.fillStyle(0x07182c, 1).fillRect(0, BAR_Y, 320, 34);
-    bar.fillStyle(0x2b6cb0, 1).fillRect(0, BAR_Y, 320, 2);
+    bar.fillStyle(0x2a1a3d, 1).fillRect(0, BAR_Y, 320, 34);
+    bar.fillStyle(0x6b4a99, 1).fillRect(0, BAR_Y, 320, 3);
+    bar.fillStyle(0x14243d, 1).fillRect(0, BAR_Y + 3, 320, 1);
+    const frame = this.add.graphics().setDepth(35);
+    frame.fillStyle(0x3b2557, 1);
+    frame.fillRect(0, 0, 320, 3).fillRect(0, 0, 3, BAR_Y).fillRect(317, 0, 3, BAR_Y);
+    frame.fillStyle(0x6b4a99, 1).fillRect(0, 0, 320, 1).fillRect(0, 0, 1, BAR_Y);
+    frame.fillStyle(0xffd34d, 1);
+    for (const [rx, ry] of [[1, 1], [317, 1], [1, 100], [317, 100], [1, BAR_Y - 4], [317, BAR_Y - 4]] as const) frame.fillRect(rx, ry, 2, 2);
     iconButton(this, 92, 223, 72, 26, 'sub', () => goto(this, 'Dive'), { iconScale: 0.5, pulse: true, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40);
     iconButton(this, 228, 223, 72, 26, 'chest', () => goto(this, 'Shop'), { iconScale: 0.85, fill: 0xb8743a, hi: 0xe0a060, lo: 0x7a4519 }).setDepth(40);
 
