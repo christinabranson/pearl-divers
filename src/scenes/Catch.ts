@@ -1,18 +1,9 @@
 import Phaser from 'phaser';
-import { FISH_NAMES, MAX_FISH, RARITY_WEIGHT, SPECIES, type Species } from '../data';
+import { FISH_NAMES, MAX_FISH, numWord, type Species } from '../data';
+import { REPEAT_PEARLS, isNewCatch, pickCatch } from '../collection';
 import { audio } from '../audio';
 import { state, save } from '../save';
 import { ambientBubbles, burst, fadeIn, fitScale, goto, panel, pixelText, sparkle } from '../ui';
-
-function weightedPick(): Species {
-  const total = SPECIES.reduce((a, s) => a + RARITY_WEIGHT[s.rarity], 0);
-  let r = Math.random() * total;
-  for (const s of SPECIES) {
-    r -= RARITY_WEIGHT[s.rarity];
-    if (r <= 0) return s;
-  }
-  return SPECIES[0];
-}
 
 function newName(): string {
   const used = new Set(state.fish.map((f) => f.name));
@@ -43,14 +34,13 @@ export class CatchScene extends Phaser.Scene {
     ambientBubbles(this, 1);
     this.add.image(160, 222, 'bg_sand').setDepth(5);
 
-    const full = state.fish.length >= MAX_FISH;
-    const sp = weightedPick();
+    const sp = pickCatch(state.found);
 
     this.hose = this.add.graphics().setDepth(9);
     this.sub = this.add.image(-60, 66, 'sub').setScale(1.3).setDepth(10);
     this.end = { x: -40, y: 90 };
 
-    audio.speak(full ? 'Your tank is full!' : "Let's catch a fish!");
+    audio.speak("Let's catch a fish!");
     audio.whoosh();
     this.tweens.add({ targets: this.sub, x: 112, duration: 900, ease: 'Quad.out' });
     this.tweens.add({ targets: this.sub, y: 60, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 900 });
@@ -61,11 +51,7 @@ export class CatchScene extends Phaser.Scene {
       this.tweens.add({ targets: this.end, x: 150, y: 130, duration: 600, ease: 'Back.out' });
     });
 
-    if (full) {
-      this.time.delayedCall(1900, () => this.revealBonus());
-    } else {
-      this.time.delayedCall(1300, () => this.swimIn(sp));
-    }
+    this.time.delayedCall(1300, () => this.swimIn(sp));
   }
 
   private swimIn(sp: Species): void {
@@ -101,37 +87,61 @@ export class CatchScene extends Phaser.Scene {
   }
 
   private reveal(sp: Species): void {
+    if (!isNewCatch(sp.id, state.found)) {
+      this.revealRepeat(sp);
+      return;
+    }
     const name = newName();
     this.clearSub();
-    state.fish.push({ id: sp.id, name });
-    this.added = true;
+    state.found.push(sp.id);
+    const room = state.fish.length < MAX_FISH;
+    if (room) state.fish.push({ id: sp.id, name });
+    this.added = room;
     save();
     audio.fanfare();
-    audio.speak(`You caught a ${sp.name}! ${sp.letter}! Its name is ${name}.`);
+    audio.speak(
+      room
+        ? `You caught a ${sp.name}! ${sp.letter}! Its name is ${name}.`
+        : `You caught a ${sp.name}! ${sp.letter}! Your tank is full, so it is in your fish book.`,
+    );
 
     const group = this.add.container(160, 112).setDepth(70).setScale(0.2);
     group.add(panel(this, 214, 150, 0x1b5a8e, 0x4a9ad6, 0x103a60));
     const img = this.add.image(0, -34, `fish_${sp.id}`);
     img.setScale(fitScale(this, `fish_${sp.id}`, 100, 60, 4, 1));
     group.add(img);
+    group.add(pixelText(this, 'NEW!', -78, -62, 2, 0xff8fb3));
     group.add(pixelText(this, sp.letter, 0, 18, 5, 0xffe14a));
-    group.add(pixelText(this, name, 0, 52, 2, 0xffffff));
+    group.add(pixelText(this, room ? name : sp.name, 0, 52, 2, 0xffffff));
     this.tweens.add({ targets: group, scale: 1, duration: 450, ease: 'Back.out' });
     this.tweens.add({ targets: img, y: img.y - 4, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     sparkle(this, 160, 80, 14);
     this.armContinue();
   }
 
-  private revealBonus(): void {
+  /** She already has this one: just pearls. */
+  private revealRepeat(sp: Species): void {
+    const n = REPEAT_PEARLS[sp.rarity];
     this.clearSub();
-    state.pearls += 5;
+    state.pearls += n;
+    this.added = false;
     save();
     audio.fanfare();
-    audio.speak('Here are five bonus pearls!');
+    audio.speak(`You already have a ${sp.name}! Here are ${numWord(n)} pearls!`);
+
     const group = this.add.container(160, 112).setDepth(70).setScale(0.2);
-    group.add(panel(this, 214, 110, 0x1b5a8e, 0x4a9ad6, 0x103a60));
-    for (let i = 0; i < 5; i++) group.add(this.add.image(-60 + i * 30, -8, 'pearl').setScale(2.6));
-    group.add(pixelText(this, '+5', 0, 30, 4, 0xffe14a));
+    group.add(panel(this, 214, 150, 0x1b5a8e, 0x4a9ad6, 0x103a60));
+    const img = this.add.image(0, -42, `fish_${sp.id}`);
+    img.setScale(fitScale(this, `fish_${sp.id}`, 70, 40, 3, 1));
+    group.add(img);
+    const per = Math.min(n, 5);
+    const rows = Math.ceil(n / per);
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / per);
+      const inRow = Math.min(per, n - row * per);
+      group.add(this.add.image(((i % per) - (inRow - 1) / 2) * 26, -4 + row * 24, 'pearl').setScale(2.1));
+    }
+    group.add(pixelText(this, `+${n}`, 0, -4 + rows * 24 + 14, 4, 0xffe14a));
     this.tweens.add({ targets: group, scale: 1, duration: 450, ease: 'Back.out' });
     sparkle(this, 160, 90, 14);
     this.armContinue();

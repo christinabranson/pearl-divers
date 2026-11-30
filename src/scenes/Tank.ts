@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { decorById, speciesById, type Species } from '../data';
 import { audio } from '../audio';
 import { state, save } from '../save';
+import { openParentMenu } from '../parent';
 import { PearlCounter, burst, fadeIn, fitScale, goto, iconButton, pixelText, ambientBubbles } from '../ui';
 
 const SAND_TOP = 170; // y where the sand starts (water above, bar below)
@@ -49,7 +50,16 @@ export class TankScene extends Phaser.Scene {
     });
 
     // HUD
-    new PearlCounter(this, 36, 14).container.setDepth(40);
+    const counter = new PearlCounter(this, 36, 14).container.setDepth(40);
+    // Parents: hold the pearl counter for ~3 seconds to open the parent menu.
+    let parentTimer: Phaser.Time.TimerEvent | undefined;
+    counter.setSize(62, 20).setInteractive();
+    counter.on('pointerdown', () => {
+      parentTimer?.remove();
+      parentTimer = this.time.delayedCall(3000, () => openParentMenu(this, () => goto(this, 'Tank')));
+    });
+    counter.on('pointerup', () => parentTimer?.remove());
+    counter.on('pointerout', () => parentTimer?.remove());
     // Tap = mute/unmute. Hold ~1.2s = (parents) try the next voice.
     let held = false;
     let holdTimer: Phaser.Time.TimerEvent | undefined;
@@ -83,8 +93,9 @@ export class TankScene extends Phaser.Scene {
     frame.fillStyle(0x6b4a99, 1).fillRect(0, 0, 320, 1).fillRect(0, 0, 1, BAR_Y);
     frame.fillStyle(0xffd34d, 1);
     for (const [rx, ry] of [[1, 1], [317, 1], [1, 100], [317, 100], [1, BAR_Y - 4], [317, BAR_Y - 4]] as const) frame.fillRect(rx, ry, 2, 2);
-    iconButton(this, 92, 223, 72, 26, 'sub', () => goto(this, 'Dive'), { iconScale: 0.5, pulse: true, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40);
-    iconButton(this, 228, 223, 72, 26, 'chest', () => goto(this, 'Shop'), { iconScale: 0.85, fill: 0xb8743a, hi: 0xe0a060, lo: 0x7a4519 }).setDepth(40);
+    iconButton(this, 58, 223, 70, 26, 'sub', () => goto(this, 'Dive'), { iconScale: 0.5, pulse: true, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40);
+    iconButton(this, 160, 223, 70, 26, 'ico_book', () => goto(this, 'Book'), { iconScale: 1.5, fill: 0x6a3fb0, hi: 0xa57be8, lo: 0x44287a }).setDepth(40);
+    iconButton(this, 262, 223, 70, 26, 'chest', () => goto(this, 'Shop'), { iconScale: 0.85, fill: 0xb8743a, hi: 0xe0a060, lo: 0x7a4519 }).setDepth(40);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length === 0 && p.y > 28 && p.y < SAND_TOP - 6) this.dropFood(p.x);

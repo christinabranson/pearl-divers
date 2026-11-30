@@ -319,6 +319,20 @@ function speakerGrid(on: boolean): Grid {
   return g;
 }
 
+function bookGrid(): Grid {
+  const g = new Grid(16, 14);
+  g.rect(0, 0, 14, 12, '#2a6bf2');
+  g.rect(0, 0, 14, 1, '#6f9bff');
+  g.rect(0, 0, 1, 12, '#1b46a8');
+  g.rect(2, 2, 14, 12, '#fff4d6');
+  g.rect(2, 12, 14, 12, '#d9c9a0');
+  for (const y of [4, 6, 8]) g.rect(4, y, 11, y, '#c8b890');
+  g.rect(8, 2, 8, 11, '#e8d8b0');
+  g.set(5, 1, '#ffd34d');
+  g.outline(OUTLINE);
+  return g;
+}
+
 function foodGrid(): Grid {
   const g = new Grid(4, 4);
   g.rect(0, 0, 2, 2, '#ffb03f');
@@ -524,6 +538,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   speakerGrid(true).toTexture(scene, 'ico_snd_on');
   speakerGrid(false).toTexture(scene, 'ico_snd_off');
   foodGrid().toTexture(scene, 'flake');
+  bookGrid().toTexture(scene, 'ico_book');
   waterGrid('#8fdfe6', '#102a55', true).toTexture(scene, 'bg_water');
   waterGrid('#2b86c4', '#08193a', true).toTexture(scene, 'bg_deep');
   sandGrid().toTexture(scene, 'bg_sand');

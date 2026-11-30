@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { SPECIES } from '../src/data';
+import { REPEAT_PEARLS, foundCount, isNewCatch, pickCatch, TOTAL_SPECIES } from '../src/collection';
+
+function lcg(seed: number): () => number {
+  let s = seed;
+  return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+}
+
+describe('collection', () => {
+  it('only ever picks collectable species, never legacy ones', () => {
+    const rng = lcg(1);
+    for (let i = 0; i < 500; i++) {
+      const sp = pickCatch([], rng);
+      expect(SPECIES.some((s) => s.id === sp.id)).toBe(true);
+      expect(sp.legacy).toBeFalsy();
+    }
+  });
+
+  it('favors species she has not found', () => {
+    const rng = lcg(7);
+    const found = SPECIES.map((s) => s.id).filter((id) => id !== 'whaleshark');
+    let hits = 0;
+    const n = 4000;
+    for (let i = 0; i < n; i++) if (pickCatch(found, rng).id === 'whaleshark') hits++;
+    // the one missing legendary should show up far more often than its base 0.4%
+    expect(hits / n).toBeGreaterThan(0.04);
+  });
+
+  it('still hands out repeats once most fish are found', () => {
+    const rng = lcg(3);
+    const found = SPECIES.map((s) => s.id);
+    const ids = new Set<string>();
+    for (let i = 0; i < 500; i++) ids.add(pickCatch(found, rng).id);
+    expect(ids.size).toBeGreaterThan(10);
+  });
+
+  it('counts new vs repeat catches and book progress', () => {
+    expect(isNewCatch('clownfish', ['bluetang'])).toBe(true);
+    expect(isNewCatch('clownfish', ['clownfish'])).toBe(false);
+    expect(foundCount(['clownfish', 'blue', 'red'])).toBe(1); // legacy fish do not count
+    expect(TOTAL_SPECIES).toBe(20);
+  });
+
+  it('pays more pearls for rarer repeats', () => {
+    expect(REPEAT_PEARLS.common).toBeLessThan(REPEAT_PEARLS.rare);
+    expect(REPEAT_PEARLS.rare).toBeLessThan(REPEAT_PEARLS.legendary);
+  });
+});

@@ -7,6 +7,7 @@ import { TankScene } from './scenes/Tank';
 import { DiveScene } from './scenes/Dive';
 import { CatchScene } from './scenes/Catch';
 import { ShopScene } from './scenes/Shop';
+import { BookScene } from './scenes/Book';
 import { state } from './save';
 
 const game = new Phaser.Game({
@@ -19,7 +20,7 @@ const game = new Phaser.Game({
   roundPixels: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
-  scene: [BootScene, TitleScene, TankScene, DiveScene, CatchScene, ShopScene],
+  scene: [BootScene, TitleScene, TankScene, DiveScene, CatchScene, ShopScene, BookScene],
 });
 
 // Browsers only allow sound after a touch/click.

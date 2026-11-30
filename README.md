@@ -31,9 +31,15 @@ iPad/Mac, Natural voices in Edge) makes the biggest difference.
    what comes next (color patterns *and* shape patterns) · which one is different?
    Wrong taps never cost anything; after two misses the right answer glows.
    Every round is read aloud (browser speech); the speaker button repeats it.
-2. **Catch** – a cut scene where the sub vacuums up a fish. Each fish has a name
-   and a letter ("R is for red fish").
+2. **Catch** – a cut scene where the sub vacuums up a fish. There are 20 species
+   (clownfish to whale shark, rarer ones turn up less often). A species she has not
+   found yet joins the tank with a name and a letter; a repeat pays pearls instead
+   (3 for common up to 10 for legendary). The odds favor species still missing.
 3. **Tank** – tap water to feed, tap a fish to hear its name, drag decorations.
+   The book button opens the **fish book** (found fish plus silhouettes of the rest).
+   Holding the pearl counter for 3 seconds opens a **parent menu**: next voice, and a
+   hold-to-erase "start over" (keeps voice and sound settings). The first six color
+   fish from early versions still load but are not part of the book.
 4. **Shop** – spend pearls on decorations by *counting pearls* into the price.
 
 Difficulty adapts quietly (levels 1-3) from how many misses a dive had; see
@@ -60,5 +66,6 @@ starting the Dive scene.
 
 - Parent corner (pick skills, session length, reset)
 - Record your own voice for the prompts
-- Lowercase letters / letter matching, more decorations and fish
+- Lowercase letters / letter matching, more decorations and fish (add a recipe in
+  `src/data.ts` and a sprite in `src/fishart.ts`)
 - Installable PWA + offline cache

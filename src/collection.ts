@@ -1,0 +1,34 @@
+// Collection rules: every catch is a species she has not found yet; a repeat
+// gives pearls instead. Pure logic, unit tested.
+import { SPECIES, RARITY_WEIGHT, type Rarity, type Species } from './data';
+
+/** Pearls for catching a fish she already has. */
+export const REPEAT_PEARLS: Record<Rarity, number> = {
+  common: 3, uncommon: 4, rare: 5, epic: 7, legendary: 10,
+};
+
+/**
+ * Pick the next catch. Species she has not found are favored, which keeps the
+ * last missing fish from turning into a very long wait, but repeats still happen.
+ */
+export function pickCatch(found: readonly string[], rng: () => number = Math.random): Species {
+  const have = new Set(found);
+  const weights = SPECIES.map((s) => {
+    const w = RARITY_WEIGHT[s.rarity];
+    return have.has(s.id) ? w * 0.25 : w * 2 + 1;
+  });
+  let r = rng() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < SPECIES.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return SPECIES[i];
+  }
+  return SPECIES[SPECIES.length - 1];
+}
+
+export const isNewCatch = (id: string, found: readonly string[]): boolean => !found.includes(id);
+
+/** How many of the collectable species are in the book. */
+export const foundCount = (found: readonly string[]): number =>
+  SPECIES.filter((s) => found.includes(s.id)).length;
+
+export const TOTAL_SPECIES = SPECIES.length;

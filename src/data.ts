@@ -71,7 +71,7 @@ export const LEGACY_SPECIES: Species[] = [
 export const ALL_SPECIES: Species[] = [...SPECIES, ...LEGACY_SPECIES];
 
 export const STARTER_FISH = ['clownfish', 'bluetang'];
-export const MAX_FISH = 12;
+export const MAX_FISH = 20;
 export const MAX_DECOR = 10;
 
 export const speciesById = (id: string): Species =>
