@@ -10,6 +10,7 @@ export interface SaveData {
   struggle: number;
   muted: boolean;
   dives: number;
+  voice: string; // preferred speech voice name ('' = automatic)
 }
 
 const KEY = 'pearl-dive-v1';
@@ -27,6 +28,7 @@ function fresh(): SaveData {
     struggle: 0,
     muted: false,
     dives: 0,
+    voice: '',
   };
 }
 

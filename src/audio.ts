@@ -1,6 +1,7 @@
 // Tiny sound engine: synthesized sfx + a soft generative loop + browser speech.
 // Everything is generated at runtime, so there are no audio files to ship.
 import { state, save } from './save';
+import { rankVoices } from './voice';
 
 class AudioSys {
   private ctx?: AudioContext;
@@ -37,13 +38,27 @@ class AudioSys {
     if (m && 'speechSynthesis' in window) window.speechSynthesis.cancel();
   }
 
+  private candidates(): SpeechSynthesisVoice[] {
+    if (!('speechSynthesis' in window)) return [];
+    return rankVoices(window.speechSynthesis.getVoices());
+  }
+
   private pickVoice(): void {
-    if (!('speechSynthesis' in window)) return;
-    const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('en'));
-    this.voice =
-      voices.find((v) => /samantha|karen|zira|aria|jenny|google us english|female/i.test(v.name)) ??
-      voices[0] ??
-      null;
+    const list = this.candidates();
+    this.voice = list.find((v) => v.name === state.voice) ?? list[0] ?? null;
+  }
+
+  /** Parent shortcut: switch to the next good voice and say hello in it. */
+  nextVoice(): string | null {
+    const list = this.candidates().slice(0, 8);
+    if (!list.length) return null;
+    const i = list.findIndex((v) => v === this.voice);
+    this.voice = list[(i + 1) % list.length];
+    state.voice = this.voice.name;
+    save();
+    const who = this.voice.name.replace(/\(.*?\)|microsoft|google|online|natural/gi, '').trim() || 'your helper';
+    this.speak(`Hi! I'm ${who}. Let's go diving!`);
+    return this.voice.name;
   }
 
   speak(text: string): void {
@@ -52,9 +67,9 @@ class AudioSys {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       if (this.voice) u.voice = this.voice;
-      u.lang = 'en-US';
-      u.rate = 0.85;
-      u.pitch = 1.25;
+      u.lang = this.voice?.lang ?? 'en-US';
+      u.rate = 0.9; // slow enough for little ears, not slowed-down robot
+      u.pitch = 1.05; // near natural; the old high pitch sounded synthetic
       window.speechSynthesis.speak(u);
     } catch {
       /* speech is a nice-to-have */

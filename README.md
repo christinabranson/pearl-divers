@@ -16,6 +16,12 @@ npm run single     # one self-contained dist/index.html (easy to share/preview)
 
 Add `?reset` to the URL to wipe the saved game.
 
+**Voice:** prompts use the device's built-in speech. The game picks the most natural
+English voice available (`src/voice.ts`). Parents can **hold the speaker button in
+the tank for ~1 second** to cycle through the best available voices (the choice is
+saved). Installing higher-quality voices in the OS (e.g. Premium/Enhanced voices on
+iPad/Mac, Natural voices in Edge) makes the biggest difference.
+
 ## The loop
 
 1. **Dive** – 5 short, different rounds in random order, always touching every
