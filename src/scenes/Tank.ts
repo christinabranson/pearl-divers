@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { decorById, speciesById, type Species } from '../data';
 import { audio } from '../audio';
 import { state, save } from '../save';
-import { PearlCounter, burst, fadeIn, goto, iconButton, pixelText, ambientBubbles } from '../ui';
+import { PearlCounter, burst, fadeIn, fitScale, goto, iconButton, pixelText, ambientBubbles } from '../ui';
 
 const SAND_TOP = 170; // y where the sand starts (water above, bar below)
 const BAR_Y = 206;
@@ -14,6 +14,7 @@ interface Critter {
   tx: number;
   ty: number;
   speed: number;
+  base: number;
   phase: number;
   eating: boolean;
 }
@@ -112,7 +113,7 @@ export class TankScene extends Phaser.Scene {
   private spawnDecor(i: number): void {
     const d = state.decor[i];
     const def = decorById(d.id);
-    const img = this.add.image(d.x, d.y, def.tex).setOrigin(0.5, 1).setScale(def.id === 'chest' || def.id === 'seaweed' ? 1.4 : 1.6);
+    const img = this.add.image(d.x, d.y, def.tex).setOrigin(0.5, 1).setScale(fitScale(this, def.tex, 46, 54, 1.6));
     img.setDepth(6 + d.y / 100);
     img.setData('decorIndex', i);
     img.setData('decorName', def.name);
@@ -125,16 +126,18 @@ export class TankScene extends Phaser.Scene {
 
   private spawnFish(id: string, name: string, arriving: boolean): void {
     const sp = speciesById(id);
-    const onSand = sp.shape === 'crab';
+    const onSand = sp.swim === 'sand';
+    const base = fitScale(this, `fish_${sp.id}`, 56, 40, 1.7, 1);
     const x = 30 + Math.random() * 260;
     const y = onSand ? SAND_TOP + 15 : 50 + Math.random() * 100;
-    const img = this.add.image(x, arriving ? -20 : y, `fish_${sp.id}`).setScale(sp.shape === 'long' ? 1.5 : 1.6);
+    const img = this.add.image(x, arriving ? -20 : y, `fish_${sp.id}`).setScale(base);
     img.setDepth(onSand ? 8 : 10);
     img.setInteractive({ useHandCursor: true });
     img.input!.hitArea.setTo(-6, -6, img.width + 12, img.height + 12);
     const c: Critter = {
       sp, name, img, tx: x, ty: y,
-      speed: onSand ? 12 : sp.shape === 'jelly' ? 9 : 16 + Math.random() * 14,
+      speed: onSand ? 12 : sp.swim === 'float' ? 9 : (16 + Math.random() * 14) * sp.pace,
+      base,
       phase: Math.random() * 6, eating: false,
     };
     this.critters.push(c);
@@ -188,7 +191,7 @@ export class TankScene extends Phaser.Scene {
     const dt = delta / 1000;
     for (const c of this.critters) {
       const { sp, img } = c;
-      const onSand = sp.shape === 'crab';
+      const onSand = sp.swim === 'sand';
       // chase the nearest flake (fish only)
       if (!onSand && this.flakes.length) {
         let best: Phaser.GameObjects.Image | null = null;
@@ -221,9 +224,9 @@ export class TankScene extends Phaser.Scene {
         c.tx = 24 + Math.random() * 272;
         c.ty = onSand ? SAND_TOP + 15 : 40 + Math.random() * 120;
       }
-      if (sp.shape === 'jelly') {
-        const s = 1.6 + Math.sin(time / 380 + c.phase) * 0.12;
-        img.setScale(1.6 - (s - 1.6) * 0.6, s);
+      if (sp.swim === 'float') {
+        const s = c.base + Math.sin(time / 380 + c.phase) * 0.12;
+        img.setScale(c.base - (s - c.base) * 0.6, s);
       } else if (!onSand) {
         img.y += Math.sin(time / 320 + c.phase) * 0.12;
       }

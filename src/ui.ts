@@ -5,6 +5,12 @@ import { state } from './save';
 
 export const NAVY = 0x14243d;
 
+/** Scale that fits a texture inside maxW x maxH, never above `cap` and never below `floor`. */
+export function fitScale(scene: Phaser.Scene, key: string, maxW: number, maxH: number, cap = 4, floor = 0.5): number {
+  const f = scene.textures.getFrame(key);
+  return Math.max(floor, Math.min(cap, maxW / f.width, maxH / f.height));
+}
+
 /** Draw text with the built-in 5x7 pixel font. Origin is the center. */
 export function pixelText(
   scene: Phaser.Scene,

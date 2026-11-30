@@ -2,7 +2,8 @@
 // Every sprite is drawn at native low-res and scaled up with nearest-neighbor
 // filtering, which gives the chunky 90s look.
 import Phaser from 'phaser';
-import { COLORS, SHAPES, SPECIES, W, H, type Pal, type Species } from './data';
+import { COLORS, DECOR, SHAPES, ALL_SPECIES, W, H, type Pal, type Species } from './data';
+import { DECOR_ART, FISH_ART } from './fishart';
 
 type Col = string | null;
 
@@ -35,7 +36,7 @@ function rnd(i: number): number {
   return s - Math.floor(s);
 }
 
-class Grid {
+export class Grid {
   c: Col[];
   constructor(public w: number, public h: number) {
     this.c = new Array(w * h).fill(null);
@@ -140,67 +141,12 @@ function fishLong(pal: Pal): Grid {
   return g;
 }
 
-function jelly(pal: Pal): Grid {
-  const g = new Grid(22, 28);
-  g.ellipse(11, 10, 9, 8, (x, y, _dx, dy) => {
-    if (y > 11) return null;
-    if (x < 8 && y < 6) return pal.l;
-    return dy < -0.3 ? pal.l : pal.b;
-  });
-  for (let x = 3; x <= 19; x++) if (g.get(x, 11) && x % 4 < 2) g.set(x, 12, pal.d);
-  for (const k of [5, 9, 13, 17]) {
-    for (let y = 13; y <= 25; y++) {
-      const x = k + (((y >> 1) % 2) ? 1 : 0);
-      g.set(x, y, y > 20 ? pal.d : pal.l);
-    }
-  }
-  g.set(8, 8, '#14243d');
-  g.set(14, 8, '#14243d');
-  g.set(11, 10, '#a3305a');
-  g.outline(OUTLINE);
-  return g;
-}
-
-function crab(pal: Pal): Grid {
-  const g = new Grid(34, 22);
-  g.ellipse(17, 12, 9, 5.5, (_x, _y, _dx, dy) => (dy < -0.3 ? pal.l : dy > 0.4 ? pal.d : pal.b));
-  // claws
-  g.ellipse(5, 6, 3.2, 3.2, () => pal.b);
-  g.ellipse(29, 6, 3.2, 3.2, () => pal.b);
-  g.set(5, 3, null);
-  g.set(29, 3, null);
-  for (let i = 0; i < 6; i++) {
-    g.set(8 - i * 0.6, 12 - i * 0.9, pal.d);
-    g.set(26 + i * 0.6, 12 - i * 0.9, pal.d);
-  }
-  // legs
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      for (let k = 0; k < 5; k++) {
-        g.set(17 + s * (8 + k), 14 + i * 2 + Math.floor(k / 2), pal.d);
-      }
-    }
-  }
-  // eyes on stalks
-  g.set(14, 5, pal.d);
-  g.set(14, 6, pal.d);
-  g.set(20, 5, pal.d);
-  g.set(20, 6, pal.d);
-  g.rect(13, 3, 14, 4, '#ffffff');
-  g.rect(19, 3, 20, 4, '#ffffff');
-  g.set(14, 4, '#14243d');
-  g.set(20, 4, '#14243d');
-  g.outline(OUTLINE);
-  return g;
-}
-
 export function speciesGrid(s: Species): Grid {
-  switch (s.shape) {
-    case 'round': return fishRound(s.pal);
-    case 'long': return fishLong(s.pal);
-    case 'jelly': return jelly(s.pal);
-    case 'crab': return crab(s.pal);
-  }
+  if (s.art === 'round' && s.pal) return fishRound(s.pal);
+  if (s.art === 'long' && s.pal) return fishLong(s.pal);
+  const make = FISH_ART[s.art];
+  if (!make) throw new Error(`no art for ${s.id}`);
+  return make();
 }
 
 // ------------------------------------------------------------------ objects
@@ -284,79 +230,6 @@ function gemGrid(color: string): Grid {
   return g;
 }
 
-function weedGrid(variant: number): Grid {
-  const g = new Grid(18, 48);
-  const blades = variant === 0 ? [5, 9, 13] : [6, 12];
-  blades.forEach((bx, bi) => {
-    for (let y = 45; y >= 2; y--) {
-      const t = (45 - y) / 43;
-      const x = bx + Math.sin(t * 4 + bi * 1.7 + variant) * 3 * t;
-      const half = t > 0.85 ? 0 : 1;
-      for (let k = -half; k <= half; k++) g.set(x + k, y, k < 0 ? '#52d97e' : '#2fa65a');
-    }
-  });
-  g.outline(OUTLINE);
-  return g;
-}
-
-function starGrid(): Grid {
-  const g = new Grid(22, 22);
-  for (let y = 0; y < 22; y++) {
-    for (let x = 0; x < 22; x++) {
-      const dx = x - 10.5, dy = y - 10.5;
-      const th = Math.atan2(dy, dx) + Math.PI / 2;
-      const R = 3.5 + 7.2 * Math.pow(Math.abs(Math.cos(2.5 * th)), 1.6);
-      if (Math.hypot(dx, dy) <= R) {
-        g.set(x, y, (x * 7 + y * 3) % 5 === 0 ? '#ffe08a' : dy < 0 ? '#ffb347' : '#f58a2d');
-      }
-    }
-  }
-  g.outline(OUTLINE);
-  return g;
-}
-
-function shellGrid(): Grid {
-  const g = new Grid(20, 18);
-  for (let y = 0; y < 15; y++) {
-    for (let x = 0; x < 20; x++) {
-      const dx = x - 9.5, dy = y - 14;
-      const d = Math.hypot(dx, dy);
-      if (d <= 9 && dy <= 0) {
-        const a = Math.atan2(dy, dx);
-        const ridge = Math.floor((a + Math.PI) / (Math.PI / 6)) % 2 === 0;
-        g.set(x, y, ridge ? '#ffd1e0' : '#ff9ec0');
-      }
-    }
-  }
-  g.rect(7, 15, 12, 16, '#ffb8d0');
-  g.outline(OUTLINE);
-  return g;
-}
-
-function chestGrid(): Grid {
-  const g = new Grid(28, 22);
-  g.rect(2, 10, 25, 19, '#9a5a2a');
-  g.rect(2, 10, 25, 11, '#b8743a');
-  g.ellipse(13.5, 10, 12, 8, (_x, y) => (y < 4 ? '#c98543' : '#b06a30'));
-  for (let y = 10; y <= 19; y++) g.rect(2, y, 25, y, y > 17 ? '#7a4519' : (y % 3 === 0 ? '#a65f2d' : '#9a5a2a'));
-  for (const x of [7, 19]) for (let y = 3; y <= 19; y++) if (g.get(x, y)) { g.set(x, y, '#ffd23f'); g.set(x + 1, y, '#e8a21c'); }
-  g.rect(12, 9, 15, 13, '#ffd23f');
-  g.rect(13, 11, 14, 12, '#7a4519');
-  g.outline(OUTLINE);
-  return g;
-}
-
-function rockGrid(): Grid {
-  const g = new Grid(24, 16);
-  g.ellipse(11.5, 9, 10, 6, (x, y, _dx, dy) => {
-    if (rnd(x * 31 + y) > 0.88) return '#6b7a8c';
-    return dy < -0.35 ? '#aab6c6' : dy > 0.35 ? '#6b7a8c' : '#8b99ab';
-  });
-  g.outline(OUTLINE);
-  return g;
-}
-
-/** White, softly shaded shapes: tint them in-game to any color. */
 function shapeGrid(name: string): Grid {
   const g = new Grid(30, 30);
   const c = 14.5;
@@ -638,19 +511,14 @@ function glyphGrid(rows: string): Grid {
 
 export function generateAllTextures(scene: Phaser.Scene): void {
   for (const [ch, rows] of Object.entries(FONT)) glyphGrid(rows).toTexture(scene, `g_${ch}`);
-  for (const s of SPECIES) speciesGrid(s).toTexture(scene, `fish_${s.id}`);
+  for (const s of ALL_SPECIES) speciesGrid(s).toTexture(scene, `fish_${s.id}`);
   subGrid().toTexture(scene, 'sub');
   pearlGrid().toTexture(scene, 'pearl');
   ringGrid(48, '#e4f9ff', 'rgba(190,235,255,0.40)').toTexture(scene, 'bubble');
   ringGrid(11, '#e4f9ff', 'rgba(190,235,255,0.35)', false).toTexture(scene, 'mbub');
   COLORS.forEach((c, i) => gemGrid(c).toTexture(scene, `gem_${i}`));
   SHAPES.forEach((n) => shapeGrid(n).toTexture(scene, `shape_${n}`));
-  weedGrid(0).toTexture(scene, 'weed_0');
-  weedGrid(1).toTexture(scene, 'weed_1');
-  starGrid().toTexture(scene, 'star');
-  shellGrid().toTexture(scene, 'shell');
-  chestGrid().toTexture(scene, 'chest');
-  rockGrid().toTexture(scene, 'rock');
+  for (const d of DECOR) DECOR_ART[d.tex]().toTexture(scene, d.tex);
   sparkGrid().toTexture(scene, 'spark');
   arrowGrid().toTexture(scene, 'arrow');
   speakerGrid(true).toTexture(scene, 'ico_snd_on');

@@ -1,14 +1,14 @@
 import Phaser from 'phaser';
-import { FISH_NAMES, MAX_FISH, SPECIES, type Species } from '../data';
+import { FISH_NAMES, MAX_FISH, RARITY_WEIGHT, SPECIES, type Species } from '../data';
 import { audio } from '../audio';
 import { state, save } from '../save';
-import { ambientBubbles, burst, fadeIn, goto, panel, pixelText, sparkle } from '../ui';
+import { ambientBubbles, burst, fadeIn, fitScale, goto, panel, pixelText, sparkle } from '../ui';
 
 function weightedPick(): Species {
-  const total = SPECIES.reduce((a, s) => a + s.weight, 0);
+  const total = SPECIES.reduce((a, s) => a + RARITY_WEIGHT[s.rarity], 0);
   let r = Math.random() * total;
   for (const s of SPECIES) {
-    r -= s.weight;
+    r -= RARITY_WEIGHT[s.rarity];
     if (r <= 0) return s;
   }
   return SPECIES[0];
@@ -69,8 +69,8 @@ export class CatchScene extends Phaser.Scene {
   }
 
   private swimIn(sp: Species): void {
-    const scale = sp.shape === 'long' ? 2.4 : 2.2;
-    const fish = this.add.image(360, sp.shape === 'crab' ? 188 : 150, `fish_${sp.id}`).setScale(scale).setDepth(11);
+    const scale = fitScale(this, `fish_${sp.id}`, 84, 56, 2.4, 1.2);
+    const fish = this.add.image(360, sp.swim === 'sand' ? 188 : 150, `fish_${sp.id}`).setScale(scale).setDepth(11);
     this.tweens.add({ targets: fish, x: 250, duration: 1300, ease: 'Sine.out' });
     this.tweens.add({ targets: fish, y: fish.y + 5, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.time.delayedCall(2000, () => {
@@ -112,7 +112,7 @@ export class CatchScene extends Phaser.Scene {
     const group = this.add.container(160, 112).setDepth(70).setScale(0.2);
     group.add(panel(this, 214, 150, 0x1b5a8e, 0x4a9ad6, 0x103a60));
     const img = this.add.image(0, -34, `fish_${sp.id}`);
-    img.setScale(Math.min(4, 92 / img.width));
+    img.setScale(fitScale(this, `fish_${sp.id}`, 100, 60, 4, 1));
     group.add(img);
     group.add(pixelText(this, sp.letter, 0, 18, 5, 0xffe14a));
     group.add(pixelText(this, name, 0, 52, 2, 0xffffff));

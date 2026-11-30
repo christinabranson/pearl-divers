@@ -8,42 +8,74 @@ export interface Pal {
   s?: string; // stripe
 }
 
-export type Shape = 'round' | 'long' | 'jelly' | 'crab';
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+/** swim: free swimmer, crawls on the sand, or floats and pulses */
+export type Swim = 'swim' | 'sand' | 'float';
 
 export interface Species {
   id: string;
-  name: string; // spoken + shown name, e.g. "red fish"
+  name: string; // spoken + shown name, e.g. "clownfish"
   letter: string;
-  shape: Shape;
-  pal: Pal;
-  weight: number; // catch rarity (higher = more common)
+  art: string; // key into FISH_ART, or a legacy 'round' / 'long' recipe drawn from `pal`
+  rarity: Rarity;
+  swim: Swim;
+  pace: number; // swim speed multiplier
+  pal?: Pal; // only for the legacy recipes
+  legacy?: boolean; // kept so older saved tanks still load; never caught again
 }
 
+export const RARITY_WEIGHT: Record<Rarity, number> = {
+  common: 10, uncommon: 5, rare: 2.5, epic: 1, legendary: 0.4,
+};
+
+const sp = (id: string, name: string, letter: string, rarity: Rarity, swim: Swim = 'swim', pace = 1): Species => ({
+  id, name, letter, art: id, rarity, swim, pace,
+});
+
 export const SPECIES: Species[] = [
-  { id: 'blue', name: 'blue fish', letter: 'B', shape: 'round', weight: 10,
-    pal: { b: '#3b82f6', l: '#7fb2ff', d: '#2250b8', f: '#ffd23f', s: '#bcdcff' } },
-  { id: 'red', name: 'red fish', letter: 'R', shape: 'round', weight: 10,
-    pal: { b: '#e8383d', l: '#ff7d7d', d: '#a3202c', f: '#ffb03f', s: '#ffd0c0' } },
-  { id: 'yellow', name: 'yellow fish', letter: 'Y', shape: 'round', weight: 10,
-    pal: { b: '#ffd23f', l: '#fff08a', d: '#d9971a', f: '#ff8f3a', s: '#ff8f3a' } },
-  { id: 'green', name: 'green fish', letter: 'G', shape: 'round', weight: 6,
-    pal: { b: '#3ccf6f', l: '#8cf0a8', d: '#1f9449', f: '#ffe14a', s: '#1f9449' } },
-  { id: 'orange', name: 'orange fish', letter: 'O', shape: 'long', weight: 5,
-    pal: { b: '#ff8f3a', l: '#ffbf7a', d: '#d4601a', f: '#ffffff', s: '#ffffff' } },
-  { id: 'pink', name: 'pink fish', letter: 'P', shape: 'long', weight: 4,
-    pal: { b: '#ff7eb6', l: '#ffb3d6', d: '#d44a86', f: '#ffe0f0', s: '#ffffff' } },
-  { id: 'jelly', name: 'jellyfish', letter: 'J', shape: 'jelly', weight: 2,
-    pal: { b: '#d79bff', l: '#f0d0ff', d: '#9a5fd6', f: '#d79bff' } },
-  { id: 'crab', name: 'crab', letter: 'C', shape: 'crab', weight: 1.5,
-    pal: { b: '#ff6a3d', l: '#ff9a73', d: '#c23d1a', f: '#ff6a3d' } },
+  sp('clownfish', 'clownfish', 'C', 'common'),
+  sp('bluetang', 'blue tang', 'B', 'common'),
+  sp('sunnytang', 'sunny tang', 'S', 'common'),
+  sp('angelfish', 'angelfish', 'A', 'common', 'swim', 0.9),
+  sp('crab', 'crab', 'C', 'common', 'sand'),
+  sp('puffer', 'pufferfish', 'P', 'uncommon', 'swim', 0.8),
+  sp('lionfish', 'lionfish', 'L', 'uncommon', 'swim', 0.8),
+  sp('seahorse', 'seahorse', 'S', 'uncommon', 'swim', 0.7),
+  sp('eel', 'moray eel', 'M', 'uncommon', 'swim', 0.9),
+  sp('jelly', 'jellyfish', 'J', 'uncommon', 'float'),
+  sp('turtle', 'sea turtle', 'T', 'rare', 'swim', 0.6),
+  sp('octopus', 'octopus', 'O', 'rare', 'swim', 0.8),
+  sp('stingray', 'stingray', 'S', 'rare', 'swim', 0.8),
+  sp('swordfish', 'swordfish', 'S', 'rare', 'swim', 1.4),
+  sp('dolphin', 'dolphin', 'D', 'rare', 'swim', 1.3),
+  sp('reefshark', 'reef shark', 'R', 'epic', 'swim', 1.1),
+  sp('hammerhead', 'hammerhead shark', 'H', 'epic', 'swim', 1.1),
+  sp('manta', 'manta ray', 'M', 'epic', 'swim', 0.7),
+  sp('whaleshark', 'whale shark', 'W', 'legendary', 'swim', 0.6),
+  sp('angler', 'anglerfish', 'A', 'legendary', 'swim', 0.7),
 ];
 
-export const STARTER_FISH = ['blue', 'yellow'];
+/** The first eight fish. No longer caught, but still drawn if they are in a saved tank. */
+const legacy = (id: string, name: string, letter: string, art: 'round' | 'long', pal: Pal): Species => ({
+  id, name, letter, art, rarity: 'common', swim: 'swim', pace: 1, pal, legacy: true,
+});
+export const LEGACY_SPECIES: Species[] = [
+  legacy('blue', 'blue fish', 'B', 'round', { b: '#3b82f6', l: '#7fb2ff', d: '#2250b8', f: '#ffd23f', s: '#bcdcff' }),
+  legacy('red', 'red fish', 'R', 'round', { b: '#e8383d', l: '#ff7d7d', d: '#a3202c', f: '#ffb03f', s: '#ffd0c0' }),
+  legacy('yellow', 'yellow fish', 'Y', 'round', { b: '#ffd23f', l: '#fff08a', d: '#d9971a', f: '#ff8f3a', s: '#ff8f3a' }),
+  legacy('green', 'green fish', 'G', 'round', { b: '#3ccf6f', l: '#8cf0a8', d: '#1f9449', f: '#ffe14a', s: '#1f9449' }),
+  legacy('orange', 'orange fish', 'O', 'long', { b: '#ff8f3a', l: '#ffbf7a', d: '#d4601a', f: '#ffffff', s: '#ffffff' }),
+  legacy('pink', 'pink fish', 'P', 'long', { b: '#ff7eb6', l: '#ffb3d6', d: '#d44a86', f: '#ffe0f0', s: '#ffffff' }),
+];
+
+export const ALL_SPECIES: Species[] = [...SPECIES, ...LEGACY_SPECIES];
+
+export const STARTER_FISH = ['clownfish', 'bluetang'];
 export const MAX_FISH = 12;
 export const MAX_DECOR = 10;
 
 export const speciesById = (id: string): Species =>
-  SPECIES.find((s) => s.id === id) ?? SPECIES[0];
+  ALL_SPECIES.find((s) => s.id === id) ?? SPECIES[0];
 
 export const FISH_NAMES = [
   'Bubbles', 'Splash', 'Dot', 'Zig', 'Waffles', 'Pickle', 'Noodle', 'Muffin',
@@ -58,11 +90,16 @@ export interface DecorDef {
 }
 
 export const DECOR: DecorDef[] = [
-  { id: 'rock', name: 'rock', price: 1, tex: 'rock' },
+  { id: 'rock', name: 'smooth rock', price: 1, tex: 'rock' },
   { id: 'seaweed', name: 'seaweed', price: 2, tex: 'weed_0' },
   { id: 'starfish', name: 'starfish', price: 3, tex: 'star' },
-  { id: 'shell', name: 'shell', price: 3, tex: 'shell' },
-  { id: 'chest', name: 'treasure chest', price: 5, tex: 'chest' },
+  { id: 'shell', name: 'spiral shell', price: 3, tex: 'shell' },
+  { id: 'coral', name: 'branch coral', price: 5, tex: 'coral' },
+  { id: 'anemone', name: 'anemone', price: 6, tex: 'anemone' },
+  { id: 'chest', name: 'treasure chest', price: 8, tex: 'chest' },
+  { id: 'arch', name: 'coral arch', price: 12, tex: 'arch' },
+  { id: 'ship', name: 'sunken ship', price: 15, tex: 'ship' },
+  { id: 'castle', name: 'stone castle', price: 20, tex: 'castle' },
 ];
 
 export const decorById = (id: string): DecorDef =>
