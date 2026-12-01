@@ -70,15 +70,37 @@ export class TankScene extends Phaser.Scene {
 
     // HUD
     const counter = new PearlCounter(this, 36, 14).container.setDepth(40).setScrollFactor(0);
-    // Parents: hold the pearl counter for ~3 seconds to open the parent menu.
-    let parentTimer: Phaser.Time.TimerEvent | undefined;
-    counter.setSize(62, 20).setInteractive();
+    // Parents: hold the pearl counter for 2 seconds to open the parent menu.
+    // A gold bar fills under the counter so it is clear something is happening.
+    const holdBar = this.add.graphics().setDepth(41).setScrollFactor(0);
+    const hold = { v: 0 };
+    let holdTween: Phaser.Tweens.Tween | undefined;
+    const drawHold = (): void => {
+      holdBar.clear();
+      if (hold.v <= 0) return;
+      holdBar.fillStyle(0x14243d, 1).fillRect(6, 27, 60, 5);
+      holdBar.fillStyle(0xffd34d, 1).fillRect(7, 28, Math.round(58 * hold.v), 3);
+    };
+    const stopHold = (): void => {
+      holdTween?.stop();
+      holdTween = undefined;
+      hold.v = 0;
+      drawHold();
+    };
+    counter.setSize(70, 28).setInteractive();
     counter.on('pointerdown', () => {
-      parentTimer?.remove();
-      parentTimer = this.time.delayedCall(3000, () => openParentMenu(this, () => goto(this, 'Tank')));
+      stopHold();
+      holdTween = this.tweens.add({
+        targets: hold, v: 1, delay: 400, duration: 1600, ease: 'Linear', onUpdate: drawHold,
+        onComplete: () => {
+          holdTween = undefined;
+          stopHold();
+          openParentMenu(this, () => goto(this, 'Tank'));
+        },
+      });
     });
-    counter.on('pointerup', () => parentTimer?.remove());
-    counter.on('pointerout', () => parentTimer?.remove());
+    counter.on('pointerup', stopHold);
+    counter.on('pointerout', stopHold);
     // Tap = mute/unmute. Hold ~1.2s = (parents) try the next voice.
     let held = false;
     let holdTimer: Phaser.Time.TimerEvent | undefined;
