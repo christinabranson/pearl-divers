@@ -36,6 +36,9 @@ iPad/Mac, Natural voices in Edge) makes the biggest difference.
    found yet joins the tank with a name and a letter; a repeat pays pearls instead
    (3 for common up to 10 for legendary). The odds favor species still missing.
 3. **Tank** – tap water to feed, tap a fish to hear its name, drag decorations.
+   The tank starts one screen wide and grows a screen for every 8 fish and
+   decorations (up to four); swipe sideways to look around (edge arrows and page
+   dots show there is more). New decorations appear in the newest screen.
    The book button opens the **fish book** (found fish plus silhouettes of the rest).
    Holding the pearl counter for 3 seconds opens a **parent menu**: next voice, and a
    hold-to-erase "start over" (keeps voice and sound settings). The first six color

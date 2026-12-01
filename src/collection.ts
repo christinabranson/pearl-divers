@@ -32,3 +32,9 @@ export const foundCount = (found: readonly string[]): number =>
   SPECIES.filter((s) => found.includes(s.id)).length;
 
 export const TOTAL_SPECIES = SPECIES.length;
+
+/** The tank is one screen wide and grows by a screen for every 8 fish and decorations. */
+export const ITEMS_PER_SCREEN = 8;
+export const MAX_TANK_SCREENS = 4;
+export const tankScreens = (items: number): number =>
+  Math.min(MAX_TANK_SCREENS, 1 + Math.floor(Math.max(0, items) / ITEMS_PER_SCREEN));

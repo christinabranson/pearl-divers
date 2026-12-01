@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DECOR, MAX_DECOR, numWord, type DecorDef } from '../data';
 import { audio } from '../audio';
+import { tankScreens } from '../collection';
 import { state, save } from '../save';
 import { PearlCounter, burst, fadeIn, fitScale, goto, homeButton, pixelText, sparkle } from '../ui';
 
@@ -137,9 +138,12 @@ export class ShopScene extends Phaser.Scene {
 
   private complete(def: DecorDef): void {
     state.pearls -= def.price;
-    let x = 40 + Math.round(Math.random() * 240);
+    // new decorations land in the newest screen of the tank, so swiping finds them
+    const screens = tankScreens(state.fish.length + state.decor.length + 1);
+    const lo = 320 * (screens - 1) + 30;
+    let x = lo + Math.round(Math.random() * 260);
     for (let tries = 0; tries < 40; tries++) {
-      const cand = 30 + Math.round(Math.random() * 260);
+      const cand = lo + Math.round(Math.random() * 260);
       if (state.decor.every((d) => Math.abs(d.x - cand) >= 38)) {
         x = cand;
         break;

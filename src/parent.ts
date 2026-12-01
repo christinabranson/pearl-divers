@@ -10,6 +10,7 @@ const ERASE_MS = 2500;
 export function openParentMenu(scene: Phaser.Scene, onReset: () => void): void {
   const objs: Phaser.GameObjects.GameObject[] = [];
   const keep = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+    (o as unknown as Phaser.GameObjects.Components.ScrollFactor).setScrollFactor(0);
     objs.push(o);
     return o;
   };

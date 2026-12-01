@@ -184,12 +184,12 @@ export function sparkle(scene: Phaser.Scene, x: number, y: number, n = 8): void 
 }
 
 /** Slow ambient bubbles rising behind everything. */
-export function ambientBubbles(scene: Phaser.Scene, depth = 1): void {
+export function ambientBubbles(scene: Phaser.Scene, depth = 1, width = 320): void {
   scene.time.addEvent({
     delay: 650,
     loop: true,
     callback: () => {
-      const x = 12 + Math.random() * 296;
+      const x = 12 + Math.random() * (width - 24);
       const b = scene.add.image(x, 246, 'mbub').setScale(0.7 + Math.random() * 0.9).setAlpha(0.7).setDepth(depth);
       scene.tweens.add({
         targets: b,

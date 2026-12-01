@@ -11,6 +11,7 @@ export interface SaveData {
   muted: boolean;
   dives: number;
   voice: string; // preferred speech voice name ('' = automatic)
+  tankSeen: number; // widest tank (in screens) she has been shown, to celebrate growth once
   found: string[]; // every collectable species she has ever caught (the fish book)
 }
 
@@ -30,6 +31,7 @@ function fresh(): SaveData {
     muted: false,
     dives: 0,
     voice: '',
+    tankSeen: 1,
     found: [...STARTER_FISH],
   };
 }

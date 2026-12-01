@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPECIES } from '../src/data';
-import { REPEAT_PEARLS, foundCount, isNewCatch, pickCatch, TOTAL_SPECIES } from '../src/collection';
+import { REPEAT_PEARLS, foundCount, isNewCatch, pickCatch, tankScreens, TOTAL_SPECIES } from '../src/collection';
 
 function lcg(seed: number): () => number {
   let s = seed;
@@ -45,5 +45,14 @@ describe('collection', () => {
   it('pays more pearls for rarer repeats', () => {
     expect(REPEAT_PEARLS.common).toBeLessThan(REPEAT_PEARLS.rare);
     expect(REPEAT_PEARLS.rare).toBeLessThan(REPEAT_PEARLS.legendary);
+  });
+
+  it('grows the tank one screen per eight things, up to four', () => {
+    expect(tankScreens(0)).toBe(1);
+    expect(tankScreens(7)).toBe(1);
+    expect(tankScreens(8)).toBe(2);
+    expect(tankScreens(16)).toBe(3);
+    expect(tankScreens(24)).toBe(4);
+    expect(tankScreens(99)).toBe(4);
   });
 });

@@ -72,7 +72,7 @@ export const ALL_SPECIES: Species[] = [...SPECIES, ...LEGACY_SPECIES];
 
 export const STARTER_FISH = ['clownfish', 'bluetang'];
 export const MAX_FISH = 20;
-export const MAX_DECOR = 10;
+export const MAX_DECOR = 16;
 
 export const speciesById = (id: string): Species =>
   ALL_SPECIES.find((s) => s.id === id) ?? SPECIES[0];
