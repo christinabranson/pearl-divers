@@ -381,7 +381,7 @@ export class TankScene extends Phaser.Scene {
             audio.eat();
             burst(this, img.x, img.y, 3);
             this.emote(c, 'emo_smile');
-            this.tweens.add({ targets: img, scaleX: img.scaleX * 1.15, scaleY: img.scaleY * 1.15, duration: 90, yoyo: true });
+            this.tweens.add({ targets: img, scaleX: c.base * 1.15, scaleY: c.base * 1.15, duration: 90, yoyo: true, onComplete: () => img.setScale(c.base) });
           }
         }
       }
@@ -412,6 +412,9 @@ export class TankScene extends Phaser.Scene {
       } else if (!onSand) {
         img.y += Math.sin(time / 320 + c.phase) * 0.12;
       }
+      // hard size limit: a fish never grows past a gulp-bump above its normal size
+      const lim = c.base * 1.2;
+      if (img.scaleX > lim || img.scaleY > lim) img.setScale(c.base);
     }
   }
 
