@@ -40,8 +40,10 @@ iPad/Mac, Natural voices in Edge) makes the biggest difference.
    decorations (up to four); swipe sideways to look around (edge arrows and page
    dots show there is more). New decorations appear in the newest screen.
    The book button opens the **fish book** (found fish plus silhouettes of the rest).
-   Holding the pearl counter for 3 seconds opens a **parent menu**: next voice, and a
-   hold-to-erase "start over" (keeps voice and sound settings). The first six color
+   Holding the pearl counter for 3 seconds opens a **parent menu**: next voice, four
+   **save slots** (tap a slot to switch, an empty one starts a new game, "save a
+   copy" backs up the current game into a free slot) and a hold-to-erase "start
+   over" that only erases the current slot (voice and sound are shared). The first six color
    fish from early versions still load but are not part of the book.
 4. **Shop** – spend pearls on decorations by *counting pearls* into the price.
 
