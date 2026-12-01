@@ -19,6 +19,9 @@ interface Critter {
   base: number;
   phase: number;
   eating: boolean;
+  pause: number; // being petted: hold still until this time (ms)
+  petAt: number;
+  emoteAt: number;
 }
 
 export class TankScene extends Phaser.Scene {
@@ -33,6 +36,8 @@ export class TankScene extends Phaser.Scene {
   private arrows: { l: Phaser.GameObjects.Image; r: Phaser.GameObjects.Image } | null = null;
   private demo?: Phaser.Tweens.Tween;
   private pan: { x: number; sx: number; moved: boolean } | null = null;
+  private touch: { c: Critter; lx: number; ly: number; dist: number } | null = null;
+  private lastCheer = 0;
 
   constructor() {
     super('Tank');
@@ -101,6 +106,8 @@ export class TankScene extends Phaser.Scene {
     });
     counter.on('pointerup', stopHold);
     counter.on('pointerout', stopHold);
+    // food jar: easy feeding without having to find a spot of water
+    iconButton(this, 266, 16, 30, 22, 'ico_food', () => this.sprinkle(), { iconScale: 1, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40).setScrollFactor(0);
     // Tap = mute/unmute. Hold ~1.2s = (parents) try the next voice.
     let held = false;
     let holdTimer: Phaser.Time.TimerEvent | undefined;
@@ -160,6 +167,16 @@ export class TankScene extends Phaser.Scene {
       if (over.length === 0 && p.y > 28 && p.y < BAR_Y) this.pan = { x: p.x, sx: cam.scrollX, moved: false };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      const tch = this.touch;
+      if (tch && p.isDown) {
+        tch.dist += Math.hypot(p.x - tch.lx, p.y - tch.ly);
+        tch.lx = p.x;
+        tch.ly = p.y;
+        const { img } = tch.c;
+        const near = Phaser.Math.Distance.Between(p.worldX, p.worldY, img.x, img.y) < Math.max(34, img.displayWidth * 0.7);
+        if (tch.dist > 16 && near) this.petCritter(tch.c);
+        return;
+      }
       const pan = this.pan;
       if (!pan || !p.isDown) return;
       const dx = p.x - pan.x;
@@ -167,6 +184,12 @@ export class TankScene extends Phaser.Scene {
       if (pan.moved && this.screens > 1) cam.scrollX = Phaser.Math.Clamp(pan.sx - dx, 0, this.worldW - 320);
     });
     const release = (p: Phaser.Input.Pointer): void => {
+      const tch = this.touch;
+      this.touch = null;
+      if (tch) {
+        if (tch.dist < 10) this.tapCritter(tch.c);
+        return;
+      }
       const pan = this.pan;
       this.pan = null;
       if (!pan) return;
@@ -230,13 +253,52 @@ export class TankScene extends Phaser.Scene {
       sp, name, img, tx: x, ty: y,
       speed: onSand ? 12 : sp.swim === 'float' ? 9 : (16 + Math.random() * 14) * sp.pace,
       base,
-      phase: Math.random() * 6, eating: false,
+      phase: Math.random() * 6, eating: false, pause: 0, petAt: 0, emoteAt: 0,
     };
     this.critters.push(c);
-    img.on('pointerdown', () => this.tapCritter(c));
+    // a tap says the name; rubbing a fish with a finger pets it
+    img.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.touch = { c, lx: p.x, ly: p.y, dist: 0 };
+    });
     if (arriving) {
       this.tweens.add({ targets: img, y, duration: 900, ease: 'Bounce.out', onStart: () => audio.whoosh() });
       burst(this, x, 30, 9);
+    }
+  }
+
+  /** A little bubble with a face or a heart floats up from the fish. */
+  private emote(c: Critter, key: 'emo_heart' | 'emo_smile'): void {
+    const now = this.time.now;
+    if (now - c.emoteAt < 900) return;
+    c.emoteAt = now;
+    const b = this.add.image(c.img.x + (c.img.flipX ? 6 : -6), c.img.y - 16, key).setScale(0.3).setDepth(46);
+    this.tweens.add({ targets: b, scale: 1.25, duration: 220, ease: 'Back.out' });
+    this.tweens.add({ targets: b, y: b.y - 26, x: b.x + (Math.random() - 0.5) * 10, duration: 1400, ease: 'Sine.out' });
+    this.tweens.add({ targets: b, alpha: 0, delay: 900, duration: 500, onComplete: () => b.destroy() });
+  }
+
+  /** Rubbing a fish: it holds still, wiggles happily and sends up a heart. */
+  private petCritter(c: Critter): void {
+    const now = this.time.now;
+    c.pause = now + 900;
+    if (now - c.petAt < 1100) return;
+    c.petAt = now;
+    this.emote(c, 'emo_heart');
+    audio.pop();
+    burst(this, c.img.x, c.img.y - 4, 3);
+    if (now - this.lastCheer > 5000) {
+      this.lastCheer = now;
+      audio.speak('Aww!');
+    }
+  }
+
+  /** The food jar: sprinkle flakes across whatever part of the tank is on screen. */
+  private sprinkle(): void {
+    const x0 = this.cameras.main.scrollX;
+    for (const dx of [70, 160, 250]) this.dropFood(x0 + dx);
+    if (this.time.now - this.lastCheer > 5000) {
+      this.lastCheer = this.time.now;
+      audio.speak('Dinner time!');
     }
   }
 
@@ -318,9 +380,18 @@ export class TankScene extends Phaser.Scene {
             this.removeFlake(best);
             audio.eat();
             burst(this, img.x, img.y, 3);
+            this.emote(c, 'emo_smile');
             this.tweens.add({ targets: img, scaleX: img.scaleX * 1.15, scaleY: img.scaleY * 1.15, duration: 90, yoyo: true });
           }
         }
+      }
+      if (time < c.pause) {
+        img.setAngle(Math.sin(time / 70) * 5);
+        continue;
+      }
+      if (c.pause > 0) {
+        img.setAngle(0);
+        c.pause = 0;
       }
       const dx = c.tx - img.x;
       const dy = c.ty - img.y;

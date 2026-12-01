@@ -74,3 +74,9 @@ starting the Dive scene.
 - Lowercase letters / letter matching, more decorations and fish (add a recipe in
   `src/data.ts` and a sprite in `src/fishart.ts`)
 - Installable PWA + offline cache
+
+## Feeding and petting
+
+- **Food jar** (top right of the tank): tap it to sprinkle flakes across the screen. Fish swim over, eat, and pop a smiley bubble.
+- **Tapping empty water** still drops a single flake.
+- **Petting**: rub a fish with a finger. It stops, a heart bubble floats up, and it says "Aww!". A plain tap still says its name and letter. Rubbing a fish never pans the tank.

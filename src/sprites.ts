@@ -333,6 +333,40 @@ function bookGrid(): Grid {
   return g;
 }
 
+function emoteGrid(kind: 'heart' | 'smile'): Grid {
+  const g = ringGrid(19, '#e4f9ff', 'rgba(255,255,255,0.78)', false);
+  if (kind === 'heart') {
+    const rows = ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'];
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === 'x') g.set(6 + x, 6 + y, y > 3 ? '#b8203a' : '#e8383d');
+    }));
+    g.set(7, 7, '#ff9a9a');
+    g.set(8, 7, '#ff9a9a');
+    g.set(7, 8, '#ff9a9a');
+  } else {
+    g.ellipse(9, 9, 5.5, 5.5, (_x, _y, dx, dy) => (dx + dy > 0.5 ? '#f0b020' : '#ffd23f'));
+    for (const x of [7, 11]) { g.set(x, 7, '#14243d'); g.set(x, 8, '#14243d'); }
+    for (const [x, y] of [[6, 11], [7, 12], [8, 12], [9, 12], [10, 12], [11, 12], [12, 11]] as const) g.set(x, y, '#14243d');
+    g.set(5, 10, '#ff8f8f');
+    g.set(13, 10, '#ff8f8f');
+  }
+  return g;
+}
+
+function foodJarGrid(): Grid {
+  const g = new Grid(14, 16);
+  g.rect(2, 0, 11, 3, '#e8383d');
+  g.rect(2, 0, 11, 0, '#ff8a80');
+  g.rect(1, 4, 12, 14, '#bfeaff');
+  g.rect(1, 4, 2, 14, '#e9fbff');
+  g.rect(3, 9, 11, 14, '#ff8f3a');
+  for (const [x, y] of [[4, 10], [7, 12], [9, 10], [5, 13], [10, 13]] as const) g.set(x, y, '#ffd23f');
+  g.rect(4, 5, 10, 7, '#fff4d6');
+  for (const x of [5, 7, 9]) g.set(x, 6, '#e8383d');
+  g.outline(OUTLINE);
+  return g;
+}
+
 function foodGrid(): Grid {
   const g = new Grid(4, 4);
   g.rect(0, 0, 2, 2, '#ffb03f');
@@ -540,6 +574,9 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   speakerGrid(false).toTexture(scene, 'ico_snd_off');
   foodGrid().toTexture(scene, 'flake');
   bookGrid().toTexture(scene, 'ico_book');
+  foodJarGrid().toTexture(scene, 'ico_food');
+  emoteGrid('heart').toTexture(scene, 'emo_heart');
+  emoteGrid('smile').toTexture(scene, 'emo_smile');
   waterGrid('#8fdfe6', '#102a55', true).toTexture(scene, 'bg_water');
   waterGrid('#2b86c4', '#08193a', true).toTexture(scene, 'bg_deep');
   sandGrid().toTexture(scene, 'bg_sand');
