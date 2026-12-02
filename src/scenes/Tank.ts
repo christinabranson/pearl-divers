@@ -156,9 +156,13 @@ export class TankScene extends Phaser.Scene {
     frame.fillStyle(0x6b4a99, 1).fillRect(0, 0, 320, 1).fillRect(0, 0, 1, BAR_Y);
     frame.fillStyle(0xffd34d, 1);
     for (const [rx, ry] of [[1, 1], [317, 1], [1, 100], [317, 100], [1, BAR_Y - 4], [317, BAR_Y - 4]] as const) frame.fillRect(rx, ry, 2, 2);
-    iconButton(this, 58, 223, 70, 26, 'sub', () => goto(this, 'Dive'), { iconScale: 0.5, pulse: true, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40).setScrollFactor(0);
-    iconButton(this, 160, 223, 70, 26, 'ico_book', () => goto(this, 'Book'), { iconScale: 1.5, fill: 0x6a3fb0, hi: 0xa57be8, lo: 0x44287a }).setDepth(40).setScrollFactor(0);
-    iconButton(this, 262, 223, 70, 26, 'chest', () => goto(this, 'Shop'), { iconScale: 0.85, fill: 0xb8743a, hi: 0xe0a060, lo: 0x7a4519 }).setDepth(40).setScrollFactor(0);
+    iconButton(this, 58, 219, 70, 18, 'sub', () => goto(this, 'Dive'), { iconScale: 0.4, pulse: true, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40).setScrollFactor(0);
+    iconButton(this, 160, 219, 70, 18, 'ico_book', () => goto(this, 'Book'), { iconScale: 1, fill: 0x6a3fb0, hi: 0xa57be8, lo: 0x44287a }).setDepth(40).setScrollFactor(0);
+    iconButton(this, 262, 219, 70, 18, 'chest', () => goto(this, 'Shop'), { iconScale: 0.6, fill: 0xb8743a, hi: 0xe0a060, lo: 0x7a4519 }).setDepth(40).setScrollFactor(0);
+    // labels under the bottom buttons so it's clear what each one does
+    for (const [lx, word] of [[58, 'DIVE'], [160, 'BOOK'], [262, 'SHOP']] as const) {
+      pixelText(this, word, lx, 235, 1, 0xffffff).setDepth(40).setScrollFactor(0);
+    }
 
     // empty water: a tap feeds the fish, a swipe slides the tank
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
