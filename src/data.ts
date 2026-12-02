@@ -53,6 +53,27 @@ export const SPECIES: Species[] = [
   sp('manta', 'manta ray', 'M', 'epic', 'swim', 0.7),
   sp('whaleshark', 'whale shark', 'W', 'legendary', 'swim', 0.6),
   sp('angler', 'anglerfish', 'A', 'legendary', 'swim', 0.7),
+  // round two
+  sp('goldfish', 'goldfish', 'G', 'common'),
+  sp('betta', 'betta fish', 'B', 'common', 'swim', 0.9),
+  sp('zebrafish', 'zebrafish', 'Z', 'common', 'swim', 1.2),
+  sp('tuna', 'tuna', 'T', 'common', 'swim', 1.3),
+  sp('shrimp', 'shrimp', 'S', 'common', 'sand'),
+  sp('koi', 'koi', 'K', 'uncommon', 'swim', 0.8),
+  sp('piranha', 'piranha', 'P', 'uncommon', 'swim', 1.2),
+  sp('urchin', 'sea urchin', 'U', 'uncommon', 'sand', 0.5),
+  sp('lobster', 'lobster', 'L', 'uncommon', 'sand', 0.8),
+  sp('flounder', 'flounder', 'F', 'uncommon', 'sand', 0.7),
+  sp('barracuda', 'barracuda', 'B', 'uncommon', 'swim', 1.5),
+  sp('penguin', 'penguin', 'P', 'rare', 'swim', 1.1),
+  sp('otter', 'sea otter', 'O', 'rare', 'swim', 0.9),
+  sp('nautilus', 'nautilus', 'N', 'rare', 'swim', 0.6),
+  sp('nudibranch', 'sea slug', 'S', 'rare', 'sand', 0.5),
+  sp('sunfish', 'sunfish', 'S', 'rare', 'swim', 0.6),
+  sp('narwhal', 'narwhal', 'N', 'epic', 'swim', 0.9),
+  sp('orca', 'orca', 'O', 'epic', 'swim', 1.2),
+  sp('bluewhale', 'blue whale', 'B', 'legendary', 'swim', 0.5),
+  sp('seadragon', 'sea dragon', 'S', 'legendary', 'swim', 0.6),
 ];
 
 /** The first eight fish. No longer caught, but still drawn if they are in a saved tank. */
@@ -71,7 +92,7 @@ export const LEGACY_SPECIES: Species[] = [
 export const ALL_SPECIES: Species[] = [...SPECIES, ...LEGACY_SPECIES];
 
 export const STARTER_FISH = ['clownfish', 'bluetang'];
-export const MAX_FISH = 20;
+export const MAX_FISH = 40;
 export const MAX_DECOR = 16;
 
 export const speciesById = (id: string): Species =>

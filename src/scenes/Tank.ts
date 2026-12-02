@@ -30,6 +30,9 @@ export class TankScene extends Phaser.Scene {
   private labelTimer?: Phaser.Time.TimerEvent;
   private label?: Phaser.GameObjects.Container;
   private dragMoved = false;
+  private dragObj: Phaser.GameObjects.Image | null = null;
+  private dragDX = 0;
+  private dragDY = 0;
   private screens = 1;
   private worldW = W;
   private dots: Phaser.GameObjects.Image[] = [];
@@ -57,6 +60,12 @@ export class TankScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.worldW, 240);
     cam.scrollX = 0;
+    // a fresh purchase asks us to open on the screen where it landed
+    const focus = this.registry.get('focusPage') as number | undefined;
+    if (focus !== undefined) {
+      this.registry.remove('focusPage');
+      cam.scrollX = Phaser.Math.Clamp(focus, 0, this.screens - 1) * W;
+    }
     for (let i = 0; i < Math.ceil(this.worldW / TILE_W); i++) {
       // every other tile is mirrored so the hills and kelp join up without a seam
       this.add.image(160 + TILE_W * i, 120, 'bg_water').setFlipX(i % 2 === 1);
@@ -209,13 +218,18 @@ export class TankScene extends Phaser.Scene {
     };
     this.input.on('pointerup', release);
     this.input.on('pointerupoutside', release);
-    this.input.on('drag', (_p: Phaser.Input.Pointer, obj: Phaser.GameObjects.Image, x: number, y: number) => {
+    this.input.on('drag', (p: Phaser.Input.Pointer, obj: Phaser.GameObjects.Image) => {
       this.dragMoved = true;
-      obj.x = Phaser.Math.Clamp(x, 14, this.worldW - 14);
-      obj.y = Phaser.Math.Clamp(y, SAND_TOP + 8, BAR_Y - 6);
-      obj.setDepth(6 + obj.y / 100);
+      this.dragObj = obj;
+      this.placeDragged(p);
     });
     this.input.on('dragend', (_p: Phaser.Input.Pointer, obj: Phaser.GameObjects.Image) => {
+      this.dragObj = null;
+      if (this.dragMoved && this.screens > 1) {
+        // settle on whichever screen the decoration was dropped in
+        const page = Phaser.Math.Clamp(Math.floor(obj.x / W), 0, this.screens - 1);
+        this.tweens.add({ targets: cam, scrollX: page * W, duration: 220, ease: 'Quad.out' });
+      }
       const idx = obj.getData('decorIndex') as number;
       if (state.decor[idx]) {
         state.decor[idx].x = Math.round(obj.x / (W / TILE_W));
@@ -225,9 +239,21 @@ export class TankScene extends Phaser.Scene {
       if (!this.dragMoved) audio.speak(String(obj.getData('decorName')));
       else audio.tap();
     });
-    this.input.on('dragstart', () => {
+    this.input.on('dragstart', (p: Phaser.Input.Pointer, obj: Phaser.GameObjects.Image) => {
       this.dragMoved = false;
+      this.tweens.killTweensOf(cam);
+      this.dragDX = p.x + cam.scrollX - obj.x;
+      this.dragDY = p.y - obj.y;
     });
+  }
+
+  /** Keep a dragged decoration under the finger, in world space, so it can follow the camera. */
+  private placeDragged(p: Phaser.Input.Pointer): void {
+    const obj = this.dragObj;
+    if (!obj) return;
+    obj.x = Phaser.Math.Clamp(p.x + this.cameras.main.scrollX - this.dragDX, 14, this.worldW - 14);
+    obj.y = Phaser.Math.Clamp(p.y - this.dragDY, SAND_TOP + 8, BAR_Y - 6);
+    obj.setDepth(6 + obj.y / 100);
   }
 
   private spawnDecor(i: number): void {
@@ -359,6 +385,17 @@ export class TankScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     const dt = delta / 1000;
+    // dragging a decoration to the edge of the screen carries the tank along with it
+    if (this.dragObj && this.screens > 1) {
+      const p = this.input.activePointer;
+      const cam = this.cameras.main;
+      const edge = 36;
+      const v = p.x < edge ? -(edge - p.x) : p.x > W - edge ? p.x - (W - edge) : 0;
+      if (v !== 0) {
+        cam.scrollX = Phaser.Math.Clamp(cam.scrollX + v * 6 * dt, 0, this.worldW - W);
+        this.placeDragged(p);
+      }
+    }
     if (this.arrows) {
       const sx = this.cameras.main.scrollX;
       const pulse = 0.65 + Math.sin(time / 250) * 0.3;
