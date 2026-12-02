@@ -77,7 +77,18 @@ export class DiveScene extends Phaser.Scene {
     card.setPosition(W / 2, CARD_Y).setDepth(20);
     this.card = card;
     this.promptLayer = this.add.container(0, 0).setDepth(22);
-    iconButton(this, Math.min(W - 22, W / 2 + 218), 30, 24, 18, 'ico_snd_on', () => audio.speak(this.speakText), { fill: 0x2b6cb0 }).setDepth(30);
+    // "say it again" (a speech bubble, not a speaker, so it isn't mistaken for mute); dimmed while muted
+    const say = iconButton(this, Math.min(W - 22, W / 2 + 218), 30, 24, 18, 'ico_say', () => audio.speak(this.speakText), { fill: 0x2b6cb0 });
+    say.setDepth(30).setAlpha(audio.muted ? 0.4 : 1);
+
+    // real sound on/off, flipped in place so the round in progress isn't restarted
+    const snd = iconButton(this, 24, 222, 40, 26, audio.muted ? 'ico_snd_off' : 'ico_snd_on', () => {
+      audio.setMuted(!audio.muted);
+      (snd.list[1] as Phaser.GameObjects.Image).setTexture(audio.muted ? 'ico_snd_off' : 'ico_snd_on');
+      say.setAlpha(audio.muted ? 0.4 : 1);
+      if (!audio.muted) audio.speak(this.speakText);
+    }, { fill: 0x2b6cb0 });
+    snd.setDepth(40);
 
     // HUD
     this.counter = new PearlCounter(this, 36, 12);

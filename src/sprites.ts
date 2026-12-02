@@ -319,6 +319,20 @@ function speakerGrid(on: boolean): Grid {
   return g;
 }
 
+/** Speech bubble with a play arrow: "say it again" (distinct from the speaker = sound on/off). */
+function sayGrid(): Grid {
+  const g = new Grid(14, 12);
+  g.rect(1, 1, 12, 8, '#ffffff');
+  g.rect(0, 2, 0, 7, '#ffffff');
+  g.rect(13, 2, 13, 7, '#ffffff');
+  g.rect(3, 9, 5, 9, '#ffffff');
+  g.rect(3, 10, 4, 10, '#ffffff');
+  g.set(3, 11, '#ffffff');
+  for (let i = 0; i < 4; i++) g.rect(5 + i, 2 + i, 5 + i, 7 - i, '#2b6cb0');
+  g.outline(OUTLINE);
+  return g;
+}
+
 function bookGrid(): Grid {
   const g = new Grid(16, 14);
   g.rect(0, 0, 14, 12, '#2a6bf2');
@@ -572,6 +586,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   arrowGrid().toTexture(scene, 'arrow');
   speakerGrid(true).toTexture(scene, 'ico_snd_on');
   speakerGrid(false).toTexture(scene, 'ico_snd_off');
+  sayGrid().toTexture(scene, 'ico_say');
   foodGrid().toTexture(scene, 'flake');
   bookGrid().toTexture(scene, 'ico_book');
   foodJarGrid().toTexture(scene, 'ico_food');
