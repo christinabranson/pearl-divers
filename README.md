@@ -80,3 +80,7 @@ starting the Dive scene.
 - **Food jar** (top right of the tank): tap it to sprinkle flakes across the screen. Fish swim over, eat, and pop a smiley bubble.
 - **Tapping empty water** still drops a single flake.
 - **Petting**: rub a fish with a finger. It stops, a heart bubble floats up, and it says "Aww!". A plain tap still says its name and letter. Rubbing a fish never pans the tank.
+
+## Deploying
+
+The site is served from the `docs/` folder on `main` (Settings → Pages → Deploy from a branch → `main` / `/docs`). After changing the game, run `npm run pages` and commit the updated `docs/index.html`. It is one self-contained file, so it works under any path.
