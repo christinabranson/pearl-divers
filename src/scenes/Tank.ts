@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { decorById, speciesById, type Species } from '../data';
+import { TILE_W, W, decorById, speciesById, type Species } from '../data';
 import { audio } from '../audio';
 import { state, save } from '../save';
 import { openParentMenu } from '../parent';
@@ -31,7 +31,7 @@ export class TankScene extends Phaser.Scene {
   private label?: Phaser.GameObjects.Container;
   private dragMoved = false;
   private screens = 1;
-  private worldW = 320;
+  private worldW = W;
   private dots: Phaser.GameObjects.Image[] = [];
   private arrows: { l: Phaser.GameObjects.Image; r: Phaser.GameObjects.Image } | null = null;
   private demo?: Phaser.Tweens.Tween;
@@ -50,17 +50,17 @@ export class TankScene extends Phaser.Scene {
 
     // the tank grows a screen at a time; swipe to look around
     this.screens = tankScreens(state.fish.length + state.decor.length);
-    this.worldW = 320 * this.screens;
+    this.worldW = W * this.screens;
     this.dots = [];
     this.pan = null;
     this.demo = undefined;
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.worldW, 240);
     cam.scrollX = 0;
-    for (let i = 0; i < this.screens; i++) {
+    for (let i = 0; i < Math.ceil(this.worldW / TILE_W); i++) {
       // every other tile is mirrored so the hills and kelp join up without a seam
-      this.add.image(160 + 320 * i, 120, 'bg_water').setFlipX(i % 2 === 1);
-      this.add.image(160 + 320 * i, SAND_TOP + 22 - 4, 'bg_sand').setFlipX(i % 2 === 1).setDepth(5);
+      this.add.image(160 + TILE_W * i, 120, 'bg_water').setFlipX(i % 2 === 1);
+      this.add.image(160 + TILE_W * i, SAND_TOP + 22 - 4, 'bg_sand').setFlipX(i % 2 === 1).setDepth(5);
     }
     ambientBubbles(this, 1, this.worldW);
 
@@ -107,11 +107,11 @@ export class TankScene extends Phaser.Scene {
     counter.on('pointerup', stopHold);
     counter.on('pointerout', stopHold);
     // food jar: easy feeding without having to find a spot of water
-    iconButton(this, 266, 16, 30, 22, 'ico_food', () => this.sprinkle(), { iconScale: 1, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40).setScrollFactor(0);
+    iconButton(this, W - 54, 16, 30, 22, 'ico_food', () => this.sprinkle(), { iconScale: 1, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40).setScrollFactor(0);
     // Tap = mute/unmute. Hold ~1.2s = (parents) try the next voice.
     let held = false;
     let holdTimer: Phaser.Time.TimerEvent | undefined;
-    const snd = iconButton(this, 300, 16, 30, 22, state.muted ? 'ico_snd_off' : 'ico_snd_on', () => {
+    const snd = iconButton(this, W - 20, 16, 30, 22, state.muted ? 'ico_snd_off' : 'ico_snd_on', () => {
       if (held) return;
       audio.setMuted(!audio.muted);
       snd.destroy();
@@ -134,10 +134,10 @@ export class TankScene extends Phaser.Scene {
     this.arrows = null;
     if (this.screens > 1) {
       for (let i = 0; i < this.screens; i++) {
-        this.dots.push(this.add.image(160 + (i - (this.screens - 1) / 2) * 12, 11, 'pearl').setScale(0.8).setDepth(40).setScrollFactor(0));
+        this.dots.push(this.add.image(W / 2 + (i - (this.screens - 1) / 2) * 12, 11, 'pearl').setScale(0.8).setDepth(40).setScrollFactor(0));
       }
       const mk = (x: number, ang: number) => this.add.image(x, 100, 'arrow').setScale(2).setAngle(ang).setDepth(40).setScrollFactor(0);
-      this.arrows = { l: mk(10, 90), r: mk(310, -90) };
+      this.arrows = { l: mk(10, 90), r: mk(W - 10, -90) };
     }
     if (this.screens > state.tankSeen) {
       state.tankSeen = this.screens;
@@ -147,20 +147,21 @@ export class TankScene extends Phaser.Scene {
 
     // bottom bar + purple tank bezel with gold rivets
     const bar = this.add.graphics().setDepth(30).setScrollFactor(0);
-    bar.fillStyle(0x2a1a3d, 1).fillRect(0, BAR_Y, 320, 34);
-    bar.fillStyle(0x6b4a99, 1).fillRect(0, BAR_Y, 320, 3);
-    bar.fillStyle(0x14243d, 1).fillRect(0, BAR_Y + 3, 320, 1);
+    bar.fillStyle(0x2a1a3d, 1).fillRect(0, BAR_Y, W, 34);
+    bar.fillStyle(0x6b4a99, 1).fillRect(0, BAR_Y, W, 3);
+    bar.fillStyle(0x14243d, 1).fillRect(0, BAR_Y + 3, W, 1);
     const frame = this.add.graphics().setDepth(35).setScrollFactor(0);
     frame.fillStyle(0x3b2557, 1);
-    frame.fillRect(0, 0, 320, 3).fillRect(0, 0, 3, BAR_Y).fillRect(317, 0, 3, BAR_Y);
-    frame.fillStyle(0x6b4a99, 1).fillRect(0, 0, 320, 1).fillRect(0, 0, 1, BAR_Y);
+    frame.fillRect(0, 0, W, 3).fillRect(0, 0, 3, BAR_Y).fillRect(W - 3, 0, 3, BAR_Y);
+    frame.fillStyle(0x6b4a99, 1).fillRect(0, 0, W, 1).fillRect(0, 0, 1, BAR_Y);
     frame.fillStyle(0xffd34d, 1);
-    for (const [rx, ry] of [[1, 1], [317, 1], [1, 100], [317, 100], [1, BAR_Y - 4], [317, BAR_Y - 4]] as const) frame.fillRect(rx, ry, 2, 2);
-    iconButton(this, 58, 219, 70, 18, 'sub', () => goto(this, 'Dive'), { iconScale: 0.4, pulse: true, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40).setScrollFactor(0);
-    iconButton(this, 160, 219, 70, 18, 'ico_book', () => goto(this, 'Book'), { iconScale: 1, fill: 0x6a3fb0, hi: 0xa57be8, lo: 0x44287a }).setDepth(40).setScrollFactor(0);
-    iconButton(this, 262, 219, 70, 18, 'chest', () => goto(this, 'Shop'), { iconScale: 0.6, fill: 0xb8743a, hi: 0xe0a060, lo: 0x7a4519 }).setDepth(40).setScrollFactor(0);
+    for (const [rx, ry] of [[1, 1], [W - 3, 1], [1, 100], [W - 3, 100], [1, BAR_Y - 4], [W - 3, BAR_Y - 4]] as const) frame.fillRect(rx, ry, 2, 2);
+    const sp = 102 + (W - 320) * 0.2; // gap between the bottom buttons grows on wide screens
+    iconButton(this, W / 2 - sp, 219, 70, 18, 'sub', () => goto(this, 'Dive'), { iconScale: 0.4, pulse: true, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40).setScrollFactor(0);
+    iconButton(this, W / 2, 219, 70, 18, 'ico_book', () => goto(this, 'Book'), { iconScale: 1, fill: 0x6a3fb0, hi: 0xa57be8, lo: 0x44287a }).setDepth(40).setScrollFactor(0);
+    iconButton(this, W / 2 + sp, 219, 70, 18, 'chest', () => goto(this, 'Shop'), { iconScale: 0.6, fill: 0xb8743a, hi: 0xe0a060, lo: 0x7a4519 }).setDepth(40).setScrollFactor(0);
     // labels under the bottom buttons so it's clear what each one does
-    for (const [lx, word] of [[58, 'DIVE'], [160, 'BOOK'], [262, 'SHOP']] as const) {
+    for (const [lx, word] of [[W / 2 - sp, 'DIVE'], [W / 2, 'BOOK'], [W / 2 + sp, 'SHOP']] as const) {
       pixelText(this, word, lx, 235, 1, 0xffffff).setDepth(40).setScrollFactor(0);
     }
 
@@ -185,7 +186,7 @@ export class TankScene extends Phaser.Scene {
       if (!pan || !p.isDown) return;
       const dx = p.x - pan.x;
       if (Math.abs(dx) > 6) pan.moved = true;
-      if (pan.moved && this.screens > 1) cam.scrollX = Phaser.Math.Clamp(pan.sx - dx, 0, this.worldW - 320);
+      if (pan.moved && this.screens > 1) cam.scrollX = Phaser.Math.Clamp(pan.sx - dx, 0, this.worldW - W);
     });
     const release = (p: Phaser.Input.Pointer): void => {
       const tch = this.touch;
@@ -203,8 +204,8 @@ export class TankScene extends Phaser.Scene {
       }
       // settle on the nearest screen, leaning the way she swiped
       const dir = Math.sign(pan.sx - cam.scrollX);
-      const page = Phaser.Math.Clamp(Math.round(cam.scrollX / 320 - dir * 0.35), 0, this.screens - 1);
-      this.tweens.add({ targets: cam, scrollX: page * 320, duration: 220, ease: 'Quad.out' });
+      const page = Phaser.Math.Clamp(Math.round(cam.scrollX / W - dir * 0.35), 0, this.screens - 1);
+      this.tweens.add({ targets: cam, scrollX: page * W, duration: 220, ease: 'Quad.out' });
     };
     this.input.on('pointerup', release);
     this.input.on('pointerupoutside', release);
@@ -217,7 +218,7 @@ export class TankScene extends Phaser.Scene {
     this.input.on('dragend', (_p: Phaser.Input.Pointer, obj: Phaser.GameObjects.Image) => {
       const idx = obj.getData('decorIndex') as number;
       if (state.decor[idx]) {
-        state.decor[idx].x = Math.round(obj.x);
+        state.decor[idx].x = Math.round(obj.x / (W / TILE_W));
         state.decor[idx].y = Math.round(obj.y);
         save();
       }
@@ -232,7 +233,7 @@ export class TankScene extends Phaser.Scene {
   private spawnDecor(i: number): void {
     const d = state.decor[i];
     const def = decorById(d.id);
-    const img = this.add.image(d.x, d.y, def.tex).setOrigin(0.5, 1).setScale(fitScale(this, def.tex, 46, 54, 1.6));
+    const img = this.add.image(d.x * (W / TILE_W), d.y, def.tex).setOrigin(0.5, 1).setScale(fitScale(this, def.tex, 46, 54, 1.6));
     img.setDepth(6 + d.y / 100);
     img.setData('decorIndex', i);
     img.setData('decorName', def.name);
@@ -247,7 +248,7 @@ export class TankScene extends Phaser.Scene {
     const sp = speciesById(id);
     const onSand = sp.swim === 'sand';
     const base = fitScale(this, `fish_${sp.id}`, 56, 40, 1.7, 1);
-    const x = arriving ? 30 + Math.random() * 260 + this.cameras.main.scrollX : 30 + Math.random() * (this.worldW - 60);
+    const x = arriving ? 30 + Math.random() * (W - 60) + this.cameras.main.scrollX : 30 + Math.random() * (this.worldW - 60);
     const y = onSand ? SAND_TOP + 15 : 50 + Math.random() * 100;
     const img = this.add.image(x, arriving ? -20 : y, `fish_${sp.id}`).setScale(base);
     img.setDepth(onSand ? 8 : 10);
@@ -299,7 +300,7 @@ export class TankScene extends Phaser.Scene {
   /** The food jar: sprinkle flakes across whatever part of the tank is on screen. */
   private sprinkle(): void {
     const x0 = this.cameras.main.scrollX;
-    for (const dx of [70, 160, 250]) this.dropFood(x0 + dx);
+    for (const f of [0.22, 0.5, 0.78]) this.dropFood(x0 + W * f);
     if (this.time.now - this.lastCheer > 5000) {
       this.lastCheer = this.time.now;
       audio.speak('Dinner time!');
@@ -349,10 +350,10 @@ export class TankScene extends Phaser.Scene {
   private announceGrowth(): void {
     if (this.pan) return;
     audio.speak('Your tank got bigger! Swipe to see more!');
-    const banner = pixelText(this, 'BIGGER TANK!', 160, 44, 3, 0xffe14a).setDepth(60).setScrollFactor(0);
+    const banner = pixelText(this, 'BIGGER TANK!', W / 2, 44, 3, 0xffe14a).setDepth(60).setScrollFactor(0);
     this.tweens.add({ targets: banner, alpha: 0, delay: 2600, duration: 500, onComplete: () => banner.destroy() });
     this.demo = this.tweens.add({
-      targets: this.cameras.main, scrollX: this.worldW - 320, duration: 1500, yoyo: true, hold: 700, ease: 'Sine.inOut',
+      targets: this.cameras.main, scrollX: this.worldW - W, duration: 1500, yoyo: true, hold: 700, ease: 'Sine.inOut',
     });
   }
 
@@ -362,8 +363,8 @@ export class TankScene extends Phaser.Scene {
       const sx = this.cameras.main.scrollX;
       const pulse = 0.65 + Math.sin(time / 250) * 0.3;
       this.arrows.l.setAlpha(sx > 8 ? pulse : 0);
-      this.arrows.r.setAlpha(sx < this.worldW - 328 ? pulse : 0);
-      const page = Math.round(sx / 320);
+      this.arrows.r.setAlpha(sx < this.worldW - W - 8 ? pulse : 0);
+      const page = Math.round(sx / W);
       this.dots.forEach((d, i) => d.setAlpha(i === page ? 1 : 0.35).setScale(i === page ? 0.95 : 0.7));
     }
     for (const c of this.critters) {

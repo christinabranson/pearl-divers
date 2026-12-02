@@ -2,8 +2,25 @@ import Phaser from 'phaser';
 import { hasGlyph } from './sprites';
 import { audio } from './audio';
 import { state } from './save';
+import { W, TILE_W } from './data';
 
 export const NAVY = 0x14243d;
+
+/** Left offset that centres the original 320-wide design inside the current (maybe wider) screen. */
+export const ox = (): number => (W - TILE_W) / 2;
+
+/**
+ * Fill the whole screen width with a 320-wide backdrop tile. Neighbouring tiles are mirrored so hills,
+ * kelp and rays join up without a seam. The middle tile is never flipped.
+ */
+export function tileBg(scene: Phaser.Scene, key: string, y: number, depth = 0): Phaser.GameObjects.Image[] {
+  const half = Math.ceil((Math.ceil(W / TILE_W) - 1) / 2);
+  const out: Phaser.GameObjects.Image[] = [];
+  for (let k = -half; k <= half; k++) {
+    out.push(scene.add.image(W / 2 + k * TILE_W, y, key).setFlipX(Math.abs(k) % 2 === 1).setDepth(depth));
+  }
+  return out;
+}
 
 /** Scale that fits a texture inside maxW x maxH, never above `cap` and never below `floor`. */
 export function fitScale(scene: Phaser.Scene, key: string, maxW: number, maxH: number, cap = 4, floor = 0.5): number {
@@ -145,7 +162,7 @@ export class PearlCounter {
 
 /** Little sub icon (bottom-right) that always means "go home". */
 export function homeButton(scene: Phaser.Scene, onClick: () => void): Phaser.GameObjects.Container {
-  return iconButton(scene, 296, 222, 40, 26, 'sub', onClick, { iconScale: 0.42, fill: 0x2b6cb0 });
+  return iconButton(scene, W - 24, 222, 40, 26, 'sub', onClick, { iconScale: 0.42, fill: 0x2b6cb0 });
 }
 
 /** Burst of small bubbles. */
@@ -184,7 +201,7 @@ export function sparkle(scene: Phaser.Scene, x: number, y: number, n = 8): void 
 }
 
 /** Slow ambient bubbles rising behind everything. */
-export function ambientBubbles(scene: Phaser.Scene, depth = 1, width = 320): void {
+export function ambientBubbles(scene: Phaser.Scene, depth = 1, width = W): void {
   scene.time.addEvent({
     delay: 650,
     loop: true,

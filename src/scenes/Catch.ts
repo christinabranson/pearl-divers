@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { FISH_NAMES, MAX_FISH, numWord, type Species } from '../data';
+import { FISH_NAMES, MAX_FISH, W, numWord, type Species } from '../data';
 import { REPEAT_PEARLS, isNewCatch, pickCatch } from '../collection';
 import { audio } from '../audio';
 import { state, save } from '../save';
-import { ambientBubbles, burst, fadeIn, fitScale, goto, panel, pixelText, sparkle } from '../ui';
+import { ambientBubbles, burst, fadeIn, fitScale, goto, ox, panel, pixelText, sparkle, tileBg } from '../ui';
 
 function newName(): string {
   const used = new Set(state.fish.map((f) => f.name));
@@ -30,9 +30,9 @@ export class CatchScene extends Phaser.Scene {
     this.ready = false;
     this.added = false;
     this.hoseOn = false;
-    this.add.image(160, 120, 'bg_deep');
+    tileBg(this, 'bg_deep', 120);
     ambientBubbles(this, 1);
-    this.add.image(160, 222, 'bg_sand').setDepth(5);
+    tileBg(this, 'bg_sand', 222, 5);
 
     const sp = pickCatch(state.found);
 
@@ -42,13 +42,13 @@ export class CatchScene extends Phaser.Scene {
 
     audio.speak("Let's catch a fish!");
     audio.whoosh();
-    this.tweens.add({ targets: this.sub, x: 112, duration: 900, ease: 'Quad.out' });
+    this.tweens.add({ targets: this.sub, x: 112 + ox(), duration: 900, ease: 'Quad.out' });
     this.tweens.add({ targets: this.sub, y: 60, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 900 });
 
     this.time.delayedCall(1000, () => {
       this.hoseOn = true;
       this.end = { x: this.sub.x - 4, y: this.sub.y + 24 };
-      this.tweens.add({ targets: this.end, x: 150, y: 130, duration: 600, ease: 'Back.out' });
+      this.tweens.add({ targets: this.end, x: 150 + ox(), y: 130, duration: 600, ease: 'Back.out' });
     });
 
     this.time.delayedCall(1300, () => this.swimIn(sp));
@@ -56,8 +56,8 @@ export class CatchScene extends Phaser.Scene {
 
   private swimIn(sp: Species): void {
     const scale = fitScale(this, `fish_${sp.id}`, 84, 56, 2.4, 1.2);
-    const fish = this.add.image(360, sp.swim === 'sand' ? 188 : 150, `fish_${sp.id}`).setScale(scale).setDepth(11);
-    this.tweens.add({ targets: fish, x: 250, duration: 1300, ease: 'Sine.out' });
+    const fish = this.add.image(W + 40, sp.swim === 'sand' ? 188 : 150, `fish_${sp.id}`).setScale(scale).setDepth(11);
+    this.tweens.add({ targets: fish, x: 250 + ox(), duration: 1300, ease: 'Sine.out' });
     this.tweens.add({ targets: fish, y: fish.y + 5, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.time.delayedCall(2000, () => {
       this.tweens.killTweensOf(fish);
@@ -105,7 +105,7 @@ export class CatchScene extends Phaser.Scene {
         : `You caught a ${sp.name}! ${sp.letter}! Your tank is full, so it is in your fish book.`,
     );
 
-    const group = this.add.container(160, 112).setDepth(70).setScale(0.2);
+    const group = this.add.container(W / 2, 112).setDepth(70).setScale(0.2);
     group.add(panel(this, 214, 150, 0x1b5a8e, 0x4a9ad6, 0x103a60));
     const img = this.add.image(0, -34, `fish_${sp.id}`);
     img.setScale(fitScale(this, `fish_${sp.id}`, 100, 60, 4, 1));
@@ -115,7 +115,7 @@ export class CatchScene extends Phaser.Scene {
     group.add(pixelText(this, room ? name : sp.name, 0, 52, 2, 0xffffff));
     this.tweens.add({ targets: group, scale: 1, duration: 450, ease: 'Back.out' });
     this.tweens.add({ targets: img, y: img.y - 4, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    sparkle(this, 160, 80, 14);
+    sparkle(this, W / 2, 80, 14);
     this.armContinue();
   }
 
@@ -129,7 +129,7 @@ export class CatchScene extends Phaser.Scene {
     audio.fanfare();
     audio.speak(`You already have a ${sp.name}! Here are ${numWord(n)} pearls!`);
 
-    const group = this.add.container(160, 112).setDepth(70).setScale(0.2);
+    const group = this.add.container(W / 2, 112).setDepth(70).setScale(0.2);
     group.add(panel(this, 214, 150, 0x1b5a8e, 0x4a9ad6, 0x103a60));
     const img = this.add.image(0, -42, `fish_${sp.id}`);
     img.setScale(fitScale(this, `fish_${sp.id}`, 70, 40, 3, 1));
@@ -143,18 +143,18 @@ export class CatchScene extends Phaser.Scene {
     }
     group.add(pixelText(this, `+${n}`, 0, -4 + rows * 24 + 14, 4, 0xffe14a));
     this.tweens.add({ targets: group, scale: 1, duration: 450, ease: 'Back.out' });
-    sparkle(this, 160, 90, 14);
+    sparkle(this, W / 2, 90, 14);
     this.armContinue();
   }
 
   private clearSub(): void {
     this.hoseOn = false;
     this.tweens.killTweensOf(this.sub);
-    this.tweens.add({ targets: this.sub, x: 420, duration: 600, ease: 'Quad.in' });
+    this.tweens.add({ targets: this.sub, x: W + 100, duration: 600, ease: 'Quad.in' });
   }
 
   private armContinue(): void {
-    const cue = this.add.image(160, 214, 'arrow').setScale(2.5).setDepth(80).setAlpha(0);
+    const cue = this.add.image(W / 2, 214, 'arrow').setScale(2.5).setDepth(80).setAlpha(0);
     this.time.delayedCall(2200, () => {
       this.ready = true;
       cue.setAlpha(1);

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { W, H } from './data';
+import { H, setW, widthForAspect } from './data';
 import { audio } from './audio';
 import { BootScene } from './scenes/Boot';
 import { TitleScene } from './scenes/Title';
@@ -10,10 +10,11 @@ import { ShopScene } from './scenes/Shop';
 import { BookScene } from './scenes/Book';
 import { state } from './save';
 
+setW(widthForAspect(window.innerWidth / window.innerHeight));
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: W,
+  width: widthForAspect(window.innerWidth / window.innerHeight),
   height: H,
   backgroundColor: '#07182c',
   pixelArt: true,
@@ -38,3 +39,18 @@ if ('serviceWorker' in navigator && import.meta.env.PROD && location.protocol.st
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 }
+
+// The playfield follows the screen shape. When it changes enough (rotating the phone, resizing the
+// window) re-fit it and restart the current screen so everything is laid out for the new width.
+let resizeTimer: number | undefined;
+window.addEventListener('resize', () => {
+  window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => {
+    const w = widthForAspect(window.innerWidth / window.innerHeight);
+    if (w === game.scale.gameSize.width) return;
+    setW(w);
+    game.scale.setGameSize(w, H);
+    // (the catch cut scene is left alone so a reward is never replayed or lost)
+    for (const s of game.scene.getScenes(true)) if (s.scene.key !== 'Catch') s.scene.restart();
+  }, 250);
+});

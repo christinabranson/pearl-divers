@@ -119,5 +119,15 @@ export const numWord = (n: number): string => NUM_WORDS[n] ?? String(n);
 export const PRAISE = ['Yes!', 'You did it!', 'Great job!', 'Hooray!', 'Wow!', 'Awesome!', 'Super!'];
 export const OOPS = ['Oops, try again!', 'Not that one. Try again!', 'Almost! Try another!'];
 
-export const W = 320;
+/** Width of one background tile / the original 4:3 design width. */
+export const TILE_W = 320;
 export const H = 240;
+export const MAX_W = 572;
+/** Logical game width. Height is fixed; width follows the screen shape (never narrower than 4:3). */
+export let W = 320;
+export function setW(v: number): void {
+  W = v;
+}
+export function widthForAspect(aspect: number): number {
+  return Math.max(TILE_W, Math.min(MAX_W, Math.round((H * aspect) / 2) * 2));
+}

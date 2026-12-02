@@ -2,7 +2,7 @@
 // Every sprite is drawn at native low-res and scaled up with nearest-neighbor
 // filtering, which gives the chunky 90s look.
 import Phaser from 'phaser';
-import { COLORS, DECOR, SHAPES, ALL_SPECIES, W, H, type Pal, type Species } from './data';
+import { COLORS, DECOR, SHAPES, ALL_SPECIES, TILE_W, H, type Pal, type Species } from './data';
 import { DECOR_ART, FISH_ART } from './fishart';
 
 type Col = string | null;
@@ -378,14 +378,14 @@ function foodGrid(): Grid {
 // ------------------------------------------------------------------ backdrops
 
 function waterGrid(top: string, bottom: string, rays: boolean): Grid {
-  const g = new Grid(W, H);
+  const g = new Grid(TILE_W, H);
   const bands = 12;
   const bandH = H / bands;
   const col = (b: number) => mix(top, bottom, b / (bands - 1));
   for (let y = 0; y < H; y++) {
     const b = Math.min(bands - 1, Math.floor(y / bandH));
     const frac = y - b * bandH;
-    for (let x = 0; x < W; x++) {
+    for (let x = 0; x < TILE_W; x++) {
       let c = col(b);
       // checkerboard dither across each band edge, 4px tall
       if (b > 0 && frac < 2 && (x + y) % 2 === 0) c = col(b - 1);
@@ -410,7 +410,7 @@ function waterGrid(top: string, bottom: string, rays: boolean): Grid {
     }
   }
   // surface shimmer
-  for (let x = 0; x < W; x++) {
+  for (let x = 0; x < TILE_W; x++) {
     const edge = 4 + Math.round(Math.sin(x * 0.16) * 1.6 + Math.sin(x * 0.07) * 1.2);
     for (let y = 0; y < edge; y++) {
       const c = g.get(x, y);
@@ -423,7 +423,7 @@ function waterGrid(top: string, bottom: string, rays: boolean): Grid {
     [168, 9, 17, 3.0, 0.64],
   ];
   for (const [y0, amp, per, ph, f] of layers) {
-    for (let x = 0; x < W; x++) {
+    for (let x = 0; x < TILE_W; x++) {
       const h = Math.round(y0 - amp * Math.sin(x / per + ph) - amp * 0.5 * Math.sin(x / (per * 0.37) + ph * 2));
       for (let y = h; y < H; y++) {
         const c = g.get(x, y);
@@ -457,8 +457,8 @@ function waterGrid(top: string, bottom: string, rays: boolean): Grid {
 }
 
 function sandGrid(): Grid {
-  const g = new Grid(W, 44);
-  for (let x = 0; x < W; x++) {
+  const g = new Grid(TILE_W, 44);
+  for (let x = 0; x < TILE_W; x++) {
     const y0 = 8 + Math.round(Math.sin(x * 0.07) * 3 + Math.sin(x * 0.19) * 1.5);
     for (let y = y0; y < 44; y++) {
       const r = rnd(x * 91 + y * 17);
@@ -474,9 +474,9 @@ function sandGrid(): Grid {
 }
 
 function shopGrid(): Grid {
-  const g = new Grid(W, H);
+  const g = new Grid(TILE_W, H);
   for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
+    for (let x = 0; x < TILE_W; x++) {
       const plank = Math.floor(x / 20);
       let c = plank % 2 ? '#6b3f1d' : '#74441f';
       if (x % 20 === 0) c = '#4a2a12';
@@ -486,14 +486,14 @@ function shopGrid(): Grid {
     }
   }
   for (const y of [100, 172]) {
-    g.rect(8, y, 312, y + 1, '#e0aa6a');
-    g.rect(8, y + 2, 312, y + 6, '#c28a4a');
-    g.rect(8, y + 7, 312, y + 8, '#7a4a1e');
-    g.rect(8, y + 9, 312, y + 12, '#4a2a12');
+    g.rect(0, y, TILE_W, y + 1, '#e0aa6a');
+    g.rect(0, y + 2, TILE_W, y + 6, '#c28a4a');
+    g.rect(0, y + 7, TILE_W, y + 8, '#7a4a1e');
+    g.rect(0, y + 9, TILE_W, y + 12, '#4a2a12');
   }
-  g.rect(0, 198, W, H, '#3a2210');
-  g.rect(0, 198, W, 200, '#e0aa6a');
-  g.rect(0, 201, W, 204, '#c28a4a');
+  g.rect(0, 198, TILE_W, H, '#3a2210');
+  g.rect(0, 198, TILE_W, 200, '#e0aa6a');
+  g.rect(0, 201, TILE_W, 204, '#c28a4a');
   return g;
 }
 

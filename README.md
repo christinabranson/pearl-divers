@@ -84,3 +84,7 @@ starting the Dive scene.
 ## Deploying
 
 The site is served from the `docs/` folder on `main` (Settings → Pages → Deploy from a branch → `main` / `/docs`). After changing the game, run `npm run pages` and commit the updated `docs/index.html`. `npm run pages` also copies the install files (manifest, icons, `sw.js`) next to it, which makes the game installable on Android (Chrome menu → Install app) and playable offline. Bump `CACHE` in `public/sw.js` if you ever need to force-refresh the offline cache.
+
+## Screen shape
+
+The game is a fixed 240 px tall and its width follows the screen (never narrower than 4:3, up to about 20:9), so it fills a wide phone held sideways. Every scene lays itself out from the live width `W` in `src/data.ts`; backdrops are 320 px tiles mirrored across the width (`tileBg` in `src/ui.ts`). Rotating the phone re-fits and restarts the current screen. Saved decor positions stay in 320-px tank units and are stretched to the current width, so saves work on any screen shape.

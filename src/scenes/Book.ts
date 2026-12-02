@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { SPECIES, type Rarity } from '../data';
+import { SPECIES, W, type Rarity } from '../data';
 import { TOTAL_SPECIES, foundCount } from '../collection';
 import { audio } from '../audio';
 import { state } from '../save';
-import { ambientBubbles, fadeIn, fitScale, goto, homeButton, panel, pixelText, sparkle } from '../ui';
+import { ambientBubbles, fadeIn, fitScale, goto, homeButton, panel, pixelText, sparkle, tileBg } from '../ui';
 
 const RARITY_COLOR: Record<Rarity, number> = {
   common: 0xcfd8e8, uncommon: 0x6be58f, rare: 0x6f9bff, epic: 0xc89bff, legendary: 0xffd34d,
@@ -17,16 +17,19 @@ export class BookScene extends Phaser.Scene {
 
   create(): void {
     fadeIn(this);
-    this.add.image(160, 120, 'bg_deep');
+    tileBg(this, 'bg_deep', 120);
     ambientBubbles(this, 1);
 
     const have = foundCount(state.found);
     pixelText(this, 'FISH BOOK', 100, 14, 3, 0xffe14a).setDepth(10);
-    pixelText(this, `${have} OF ${TOTAL_SPECIES}`, 264, 14, 2, 0xffffff).setDepth(10);
+    pixelText(this, `${have} OF ${TOTAL_SPECIES}`, W - 56, 14, 2, 0xffffff).setDepth(10);
 
+    // wider screens fit more fish per row
+    const cols = Phaser.Math.Clamp(Math.floor((W - 20) / 64), 5, 10);
+    const left = W / 2 - ((cols - 1) * 60) / 2;
     SPECIES.forEach((sp, i) => {
-      const x = 40 + (i % 5) * 60;
-      const y = 50 + Math.floor(i / 5) * 44;
+      const x = left + (i % cols) * 60;
+      const y = 50 + Math.floor(i / cols) * 44;
       const got = state.found.includes(sp.id);
       const cell = this.add.container(x, y).setDepth(5);
       cell.add(got ? panel(this, 56, 40, 0x1b5a8e, 0x4a9ad6, 0x103a60) : panel(this, 56, 40, 0x10294a, 0x1a3a64, 0x0a1a30));
@@ -58,7 +61,7 @@ export class BookScene extends Phaser.Scene {
       this.time.delayedCall(500, () => {
         audio.fanfare();
         audio.speak('You found every fish!');
-        sparkle(this, 160, 14, 16);
+        sparkle(this, W / 2, 14, 16);
       });
     }
   }

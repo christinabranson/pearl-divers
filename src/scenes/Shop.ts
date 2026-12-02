@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { DECOR, MAX_DECOR, numWord, type DecorDef } from '../data';
+import { DECOR, MAX_DECOR, W, numWord, type DecorDef } from '../data';
 import { audio } from '../audio';
 import { tankScreens } from '../collection';
 import { state, save } from '../save';
-import { PearlCounter, burst, fadeIn, fitScale, goto, homeButton, pixelText, sparkle } from '../ui';
+import { PearlCounter, burst, fadeIn, fitScale, goto, homeButton, pixelText, sparkle, tileBg } from '../ui';
 
 const SLOTS: { id: string; x: number; y: number }[] = [
   { id: 'rock', x: 34, y: 99 },
@@ -34,7 +34,7 @@ export class ShopScene extends Phaser.Scene {
     this.busy = false;
     this.overlay = [];
     this.items = [];
-    this.add.image(160, 120, 'bg_shop');
+    tileBg(this, 'bg_shop', 120);
 
     this.counter = new PearlCounter(this, 36, 12);
     this.counter.container.setDepth(40);
@@ -43,7 +43,10 @@ export class ShopScene extends Phaser.Scene {
     this.crab = this.add.image(40, 233, 'fish_crab').setOrigin(0.5, 1).setScale(1.7).setFlipX(true).setDepth(20);
     this.tweens.add({ targets: this.crab, y: 230, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
-    for (const slot of SLOTS) {
+    // five shelves across the full width
+    const pitch = (W - 68) / 4;
+    SLOTS.forEach((s0, si) => {
+      const slot = { ...s0, x: 34 + (si % 5) * pitch };
       const def = DECOR.find((d) => d.id === slot.id)!;
       const item = this.add.image(slot.x, slot.y, def.tex).setOrigin(0.5, 1).setScale(fitScale(this, def.tex, 54, 46, 1.7, 0.8)).setDepth(10);
       this.items.push({ def, img: item });
@@ -57,7 +60,7 @@ export class ShopScene extends Phaser.Scene {
         const col = i % 5;
         this.add.image(slot.x + (col - (inRow - 1) / 2) * 9, slot.y + 9 + row * 7, 'pearl').setScale(0.85).setDepth(11);
       }
-    }
+    });
     this.refreshItems();
     this.time.delayedCall(400, () => audio.speak('Welcome to the shop!'));
   }
@@ -94,13 +97,13 @@ export class ShopScene extends Phaser.Scene {
       this.overlay.push(o);
       return o;
     };
-    const dim = keep(this.add.rectangle(160, 120, 320, 240, 0x07182c, 0.92).setDepth(100));
+    const dim = keep(this.add.rectangle(W / 2, 120, W, 240, 0x07182c, 0.92).setDepth(100));
     dim.setInteractive();
     dim.on('pointerdown', () => this.closeBuy());
 
-    const item = keep(this.add.image(160, 88, def.tex).setScale(fitScale(this, def.tex, 96, 64, 3.4, 1.4)).setDepth(101));
+    const item = keep(this.add.image(W / 2, 88, def.tex).setScale(fitScale(this, def.tex, 96, 64, 3.4, 1.4)).setDepth(101));
     this.tweens.add({ targets: item, y: 84, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    const tag = keep(pixelText(this, String(def.price), 160, 36, 4, 0xffe14a));
+    const tag = keep(pixelText(this, String(def.price), W / 2, 36, 4, 0xffe14a));
     tag.setDepth(101);
 
     let paid = 0;
@@ -112,7 +115,7 @@ export class ShopScene extends Phaser.Scene {
     for (let i = 0; i < n; i++) {
       const row = Math.floor(i / perRow);
       const inRow = Math.min(perRow, n - row * perRow);
-      const x = 160 + ((i % perRow) - (inRow - 1) / 2) * sp;
+      const x = W / 2 + ((i % perRow) - (inRow - 1) / 2) * sp;
       const y0 = 168 + (row - (rows - 1) / 2) * 30;
       const pearl = keep(this.add.image(x, y0, 'pearl').setScale(ps).setDepth(102));
       pearl.setInteractive(new Phaser.Geom.Circle(5.5, 5.5, 6), Phaser.Geom.Circle.Contains);
@@ -125,9 +128,9 @@ export class ShopScene extends Phaser.Scene {
         pearl.disableInteractive();
         this.tweens.killTweensOf(pearl);
         this.tweens.add({
-          targets: pearl, x: 160, y: 96, scale: 1, alpha: 0.2, duration: 380, ease: 'Quad.inOut',
+          targets: pearl, x: W / 2, y: 96, scale: 1, alpha: 0.2, duration: 380, ease: 'Quad.inOut',
           onComplete: () => {
-            burst(this, 160, 90, 4);
+            burst(this, W / 2, 90, 4);
             if (paid === n) this.complete(def);
           },
         });
@@ -153,7 +156,7 @@ export class ShopScene extends Phaser.Scene {
     save();
     this.counter.setValue(state.pearls);
     audio.fanfare();
-    sparkle(this, 160, 88, 14);
+    sparkle(this, W / 2, 88, 14);
     this.crabSays(`You got a ${def.name}! It is in your tank!`);
     this.time.delayedCall(1700, () => this.closeBuy());
   }

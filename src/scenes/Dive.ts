@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS, COLOR_NAMES, OOPS, PRAISE, SHAPES, numWord } from '../data';
+import { COLORS, COLOR_NAMES, OOPS, PRAISE, SHAPES, W, numWord } from '../data';
 import {
   makeRound, planDive, adaptLevel, ROUNDS_PER_DIVE,
   type Round, type FindRound, type CountRound, type PatternRound, type AddRound,
@@ -8,7 +8,7 @@ import {
 import { audio } from '../audio';
 import { state, save } from '../save';
 import {
-  PearlCounter, ambientBubbles, burst, fadeIn, goto, homeButton, iconButton, panel, pixelText, sparkle,
+  PearlCounter, ambientBubbles, burst, fadeIn, goto, homeButton, iconButton, panel, pixelText, sparkle, tileBg,
 } from '../ui';
 
 type Obj = Phaser.GameObjects.Container | Phaser.GameObjects.Image;
@@ -64,24 +64,24 @@ export class DiveScene extends Phaser.Scene {
     this.progress = [];
     fadeIn(this);
 
-    this.add.image(160, 120, 'bg_water');
+    tileBg(this, 'bg_water', 120);
     ambientBubbles(this, 1);
-    this.add.image(160, 222, 'bg_sand').setDepth(5);
+    tileBg(this, 'bg_sand', 222, 5);
 
     this.sub = this.add.image(40, 190, 'sub').setScale(1.15).setDepth(8);
     this.tweens.add({ targets: this.sub, y: 184, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
     // prompt card + speaker (replays the spoken instruction)
-    const card = panel(this, 300, 58, 0x1b5a8e, 0x4a9ad6, 0x103a60);
-    card.setPosition(160, CARD_Y).setDepth(20);
+    const card = panel(this, Math.min(W - 20, 460), 58, 0x1b5a8e, 0x4a9ad6, 0x103a60);
+    card.setPosition(W / 2, CARD_Y).setDepth(20);
     this.promptLayer = this.add.container(0, 0).setDepth(22);
-    iconButton(this, 298, 30, 24, 18, 'ico_snd_on', () => audio.speak(this.speakText), { fill: 0x2b6cb0 }).setDepth(30);
+    iconButton(this, Math.min(W - 22, W / 2 + 218), 30, 24, 18, 'ico_snd_on', () => audio.speak(this.speakText), { fill: 0x2b6cb0 }).setDepth(30);
 
     // HUD
     this.counter = new PearlCounter(this, 36, 12);
     this.counter.container.setDepth(40);
     for (let i = 0; i < ROUNDS_PER_DIVE; i++) {
-      this.progress.push(this.add.image(222 + i * 18, 12, 'pearl').setScale(1.4).setAlpha(0.3).setDepth(40));
+      this.progress.push(this.add.image(W - 98 + i * 18, 12, 'pearl').setScale(1.4).setAlpha(0.3).setDepth(40));
     }
     homeButton(this, () => goto(this, 'Tank')).setDepth(40);
 
@@ -148,8 +148,8 @@ export class DiveScene extends Phaser.Scene {
     this.clearRound();
     audio.fanfare();
     audio.speak('You finished your dive! Great job!');
-    sparkle(this, 160, 110, 14);
-    this.tweens.add({ targets: this.sub, x: 330, duration: 1400, delay: 500, ease: 'Quad.in', onStart: () => audio.whoosh() });
+    sparkle(this, W / 2, 110, 14);
+    this.tweens.add({ targets: this.sub, x: W + 10, duration: 1400, delay: 500, ease: 'Quad.in', onStart: () => audio.whoosh() });
     this.time.delayedCall(1900, () => goto(this, 'Catch'));
   }
 
@@ -171,9 +171,9 @@ export class DiveScene extends Phaser.Scene {
   }
 
   private rowPositions(n: number): { x: number; y: number }[] {
-    const spacing = n <= 1 ? 0 : Math.min(84, 232 / (n - 1));
+    const spacing = n <= 1 ? 0 : Math.min(84 + (W - 320) * 0.3, (W - 88) / (n - 1));
     return Array.from({ length: n }, (_, i) => ({
-      x: 160 + (i - (n - 1) / 2) * spacing,
+      x: W / 2 + (i - (n - 1) / 2) * spacing,
       y: 150 + (i % 2 ? 14 : -14),
     }));
   }
@@ -248,7 +248,7 @@ export class DiveScene extends Phaser.Scene {
   // ----------------------------------------------------------------- rounds
 
   private showFind(r: FindRound): void {
-    this.promptLayer.add(pixelText(this, r.target, 160, CARD_Y, 5, 0xffe14a));
+    this.promptLayer.add(pixelText(this, r.target, W / 2, CARD_Y, 5, 0xffe14a));
     const n = r.choices.length;
     const s = this.choiceScale(n);
     this.rowPositions(n).forEach((p, i) => {
@@ -270,7 +270,7 @@ export class DiveScene extends Phaser.Scene {
   }
 
   private showCount(r: CountRound): void {
-    this.promptLayer.add(pixelText(this, String(r.target), 52, CARD_Y, 5, 0xffe14a));
+    this.promptLayer.add(pixelText(this, String(r.target), W / 2 - 108, CARD_Y, 5, 0xffe14a));
     // progress dots
     const rows = r.target > 5 ? 2 : 1;
     const perRow = Math.ceil(r.target / rows);
@@ -278,7 +278,7 @@ export class DiveScene extends Phaser.Scene {
     for (let i = 0; i < r.target; i++) {
       const row = Math.floor(i / perRow);
       const col = i % perRow;
-      const x = 110 + col * 24;
+      const x = W / 2 - 50 + col * 24;
       const y = rows === 1 ? CARD_Y : CARD_Y - 12 + row * 24;
       this.countDots.push({ x, y });
       this.promptLayer.add(this.add.image(x, y, 'mbub').setScale(2.2));
@@ -288,7 +288,7 @@ export class DiveScene extends Phaser.Scene {
     const pts: { x: number; y: number }[] = [];
     let guard = 0;
     while (pts.length < r.bubbles && guard++ < 600) {
-      const p = { x: 30 + Math.random() * 260, y: 108 + Math.random() * 82 };
+      const p = { x: 30 + Math.random() * (W - 60), y: 108 + Math.random() * 82 };
       const nearSub = p.x < 96 && p.y > 150;
       if (!nearSub && pts.every((q) => Math.hypot(q.x - p.x, q.y - p.y) > 50 * s)) pts.push(p);
     }
@@ -366,7 +366,7 @@ export class DiveScene extends Phaser.Scene {
   }
 
   private showFindColor(r: FindColorRound): void {
-    this.promptLayer.add(this.add.image(160, CARD_Y, `gem_${r.target}`).setScale(1.15));
+    this.promptLayer.add(this.add.image(W / 2, CARD_Y, `gem_${r.target}`).setScale(1.15));
     this.addChoices(
       r.choices, r.target,
       (v, x, y, s) => this.gemToken(x, y, v, s * 1.2),
@@ -379,7 +379,7 @@ export class DiveScene extends Phaser.Scene {
   }
 
   private showFindShape(r: FindShapeRound): void {
-    this.promptLayer.add(this.add.image(160, CARD_Y, `shape_${SHAPES[r.target]}`).setTint(this.tintOf(r.tint)).setScale(1.55));
+    this.promptLayer.add(this.add.image(W / 2, CARD_Y, `shape_${SHAPES[r.target]}`).setTint(this.tintOf(r.tint)).setScale(1.55));
     this.addChoices(
       r.choices, r.target,
       (v, x, y, s) => this.shapeBubble(x, y, v, r.tint, s),
@@ -392,7 +392,7 @@ export class DiveScene extends Phaser.Scene {
   }
 
   private showOdd(r: OddRound): void {
-    this.promptLayer.add(pixelText(this, '?', 160, CARD_Y, 5, 0xffe14a));
+    this.promptLayer.add(pixelText(this, '?', W / 2, CARD_Y, 5, 0xffe14a));
     const idx = r.items.map((_, i) => i);
     this.addChoices(
       idx, r.odd,
@@ -409,9 +409,9 @@ export class DiveScene extends Phaser.Scene {
     const isShape = r.kind === 'patternShape';
     const slots = r.shown.length + 1;
     // few items now, so draw them big: 1.0 for short patterns, shrinking only if needed
-    const gap = Math.min(46, 232 / slots);
+    const gap = Math.min(46 + (W - 320) * 0.1, (W - 88) / slots);
     const sc = Math.min(1, (0.7 * gap) / 31);
-    const x0 = 160 - ((slots - 1) * gap) / 2;
+    const x0 = W / 2 - ((slots - 1) * gap) / 2;
     const finalScale = isShape ? sc * 1.15 : sc;
     const item = (v: number, x: number, y: number): Phaser.GameObjects.Image =>
       isShape
@@ -460,7 +460,7 @@ export class DiveScene extends Phaser.Scene {
     const gapW = 14;
     const sign = 15;
     const total = wA + gapW + sign + gapW + wB + gapW + sign + gapW + sign;
-    let x = 160 - total / 2;
+    let x = W / 2 - total / 2;
 
     const place = (n: number, startX: number, key: string) => {
       const rows = Math.min(3, n);

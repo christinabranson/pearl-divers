@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { audio } from './audio';
 import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, resetGame, slotSummaries, switchSlot } from './save';
 import { TOTAL_SPECIES } from './collection';
+import { W } from './data';
 import { NAVY, panel, pixelText } from './ui';
 
 const ERASE_MS = 2500;
@@ -38,31 +39,31 @@ function overlay(scene: Phaser.Scene): {
 
 export function openParentMenu(scene: Phaser.Scene, onReset: () => void): void {
   const { keep, close, button } = overlay(scene);
-  const dim = keep(scene.add.rectangle(160, 120, 320, 240, 0x07182c, 0.94).setDepth(200));
+  const dim = keep(scene.add.rectangle(W / 2, 120, W, 240, 0x07182c, 0.94).setDepth(200));
   dim.setInteractive();
-  keep(panel(scene, 230, 184, 0x1b3a6a, 0x3a64a0, 0x10264a).setPosition(160, 122).setDepth(201));
-  keep(pixelText(scene, 'PARENTS', 160, 50, 3, 0xffe14a)).setDepth(202);
+  keep(panel(scene, 230, 184, 0x1b3a6a, 0x3a64a0, 0x10264a).setPosition(W / 2, 122).setDepth(201));
+  keep(pixelText(scene, 'PARENTS', W / 2, 50, 3, 0xffe14a)).setDepth(202);
 
-  button(160, 78, 170, 24, 'NEXT VOICE', 0x2b6cb0, 0x63a4e8, 0x174a82).on('pointerup', () => {
+  button(W / 2, 78, 170, 24, 'NEXT VOICE', 0x2b6cb0, 0x63a4e8, 0x174a82).on('pointerup', () => {
     audio.tap();
     audio.nextVoice();
   });
 
-  button(160, 106, 170, 24, 'SAVES', 0x6a3fb0, 0xa57be8, 0x44287a).on('pointerup', () => {
+  button(W / 2, 106, 170, 24, 'SAVES', 0x6a3fb0, 0xa57be8, 0x44287a).on('pointerup', () => {
     audio.tap();
     close();
     openSaves(scene, onReset, () => openParentMenu(scene, onReset));
   });
 
-  const erase = button(160, 134, 170, 24, 'START OVER', 0xb02a2a, 0xe86a6a, 0x701818);
-  keep(pixelText(scene, 'HOLD TO ERASE THIS SAVE', 160, 152, 1, 0xffd0d0)).setDepth(202);
+  const erase = button(W / 2, 134, 170, 24, 'START OVER', 0xb02a2a, 0xe86a6a, 0x701818);
+  keep(pixelText(scene, 'HOLD TO ERASE THIS SAVE', W / 2, 152, 1, 0xffd0d0)).setDepth(202);
   const bar = keep(scene.add.graphics().setDepth(203));
   let held: Phaser.Tweens.Tween | undefined;
   const progress = { v: 0 };
   const draw = (): void => {
     bar.clear();
-    bar.fillStyle(NAVY, 1).fillRect(80, 158, 160, 5);
-    bar.fillStyle(0xffd34d, 1).fillRect(81, 159, Math.round(158 * progress.v), 3);
+    bar.fillStyle(NAVY, 1).fillRect(W / 2 - 80, 158, 160, 5);
+    bar.fillStyle(0xffd34d, 1).fillRect(W / 2 - 79, 159, Math.round(158 * progress.v), 3);
   };
   draw();
   const cancel = (): void => {
@@ -88,7 +89,7 @@ export function openParentMenu(scene: Phaser.Scene, onReset: () => void): void {
   erase.on('pointerup', cancel);
   erase.on('pointerout', cancel);
 
-  button(160, 190, 170, 24, 'CLOSE', 0x2b9a5a, 0x5fd18d, 0x186a3a).on('pointerup', () => {
+  button(W / 2, 190, 170, 24, 'CLOSE', 0x2b9a5a, 0x5fd18d, 0x186a3a).on('pointerup', () => {
     audio.tap();
     close();
   });
@@ -97,10 +98,10 @@ export function openParentMenu(scene: Phaser.Scene, onReset: () => void): void {
 /** Four save slots: tap one to play it (an empty slot starts a new game), or copy the current game. */
 function openSaves(scene: Phaser.Scene, onSwitch: () => void, onBack: () => void): void {
   const { keep, close, button } = overlay(scene);
-  const dim = keep(scene.add.rectangle(160, 120, 320, 240, 0x07182c, 0.94).setDepth(200));
+  const dim = keep(scene.add.rectangle(W / 2, 120, W, 240, 0x07182c, 0.94).setDepth(200));
   dim.setInteractive();
-  keep(panel(scene, 290, 204, 0x1b3a6a, 0x3a64a0, 0x10264a).setPosition(160, 120).setDepth(201));
-  keep(pixelText(scene, 'SAVES', 160, 34, 3, 0xffe14a)).setDepth(202);
+  keep(panel(scene, 290, 204, 0x1b3a6a, 0x3a64a0, 0x10264a).setPosition(W / 2, 120).setDepth(201));
+  keep(pixelText(scene, 'SAVES', W / 2, 34, 3, 0xffe14a)).setDepth(202);
 
   const active = getActiveSlot();
   const sums = slotSummaries();
@@ -108,7 +109,7 @@ function openSaves(scene: Phaser.Scene, onSwitch: () => void, onBack: () => void
     const y = 62 + i * 33;
     const s = sums[i];
     const isActive = i === active;
-    const c = scene.add.container(160, y).setDepth(202);
+    const c = scene.add.container(W / 2, y).setDepth(202);
     c.add(
       isActive ? panel(scene, 262, 28, 0x2b9a5a, 0x5fd18d, 0x186a3a)
         : s ? panel(scene, 262, 28, 0x2b6cb0, 0x63a4e8, 0x174a82)
@@ -136,19 +137,19 @@ function openSaves(scene: Phaser.Scene, onSwitch: () => void, onBack: () => void
     });
   }
 
-  const copyBtn = button(106, 203, 160, 22, 'SAVE A COPY', 0x6a3fb0, 0xa57be8, 0x44287a);
+  const copyBtn = button(W / 2 - 54, 203, 160, 22, 'SAVE A COPY', 0x6a3fb0, 0xa57be8, 0x44287a);
   copyBtn.on('pointerup', () => {
     audio.tap();
     const slot = copyToFreeSlot();
     close();
     if (slot === null) {
-      const note = pixelText(scene, 'NO EMPTY SLOT', 160, 120, 2, 0xffd0d0).setDepth(210).setScrollFactor(0);
+      const note = pixelText(scene, 'NO EMPTY SLOT', W / 2, 120, 2, 0xffd0d0).setDepth(210).setScrollFactor(0);
       scene.tweens.add({ targets: note, alpha: 0, delay: 900, duration: 400, onComplete: () => { note.destroy(); openSaves(scene, onSwitch, onBack); } });
     } else {
       openSaves(scene, onSwitch, onBack);
     }
   });
-  button(256, 203, 66, 22, 'BACK', 0x2b9a5a, 0x5fd18d, 0x186a3a).on('pointerup', () => {
+  button(W / 2 + 96, 203, 66, 22, 'BACK', 0x2b9a5a, 0x5fd18d, 0x186a3a).on('pointerup', () => {
     audio.tap();
     close();
     onBack();
