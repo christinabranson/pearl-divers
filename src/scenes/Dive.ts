@@ -1,14 +1,14 @@
 import Phaser from 'phaser';
-import { COLORS, COLOR_NAMES, OOPS, PRAISE, SHAPES, W, numWord } from '../data';
+import { COLORS, COLOR_NAMES, OOPS, PRAISE, SHAPES, SPECIES, W, numWord } from '../data';
 import {
-  makeRound, planDive, adaptLevel, ROUNDS_PER_DIVE,
+  makeRound, planDive, adaptLevel, ROUNDS_PER_DIVE, PEARL_EVERY, PEARLS_PER_DIVE,
   type Round, type FindRound, type CountRound, type PatternRound, type AddRound,
   type FindColorRound, type FindShapeRound, type OddRound,
 } from '../rounds';
 import { audio } from '../audio';
 import { state, save } from '../save';
 import {
-  PearlCounter, ambientBubbles, burst, fadeIn, goto, homeButton, iconButton, panel, pixelText, sparkle, tileBg,
+  PearlCounter, ambientBubbles, burst, fadeIn, fitScale, goto, homeButton, iconButton, panel, pixelText, sparkle, tileBg,
 } from '../ui';
 
 type Obj = Phaser.GameObjects.Container | Phaser.GameObjects.Image;
@@ -37,6 +37,7 @@ export class DiveScene extends Phaser.Scene {
   private bubbles: Bub[] = [];
   private promptLayer!: Phaser.GameObjects.Container;
   private counter!: PearlCounter;
+  private card!: Phaser.GameObjects.Graphics;
   private progress: Phaser.GameObjects.Image[] = [];
   private sub!: Phaser.GameObjects.Image;
   private hintTween?: Phaser.Tweens.Tween;
@@ -74,13 +75,14 @@ export class DiveScene extends Phaser.Scene {
     // prompt card + speaker (replays the spoken instruction)
     const card = panel(this, Math.min(W - 20, 460), 58, 0x1b5a8e, 0x4a9ad6, 0x103a60);
     card.setPosition(W / 2, CARD_Y).setDepth(20);
+    this.card = card;
     this.promptLayer = this.add.container(0, 0).setDepth(22);
     iconButton(this, Math.min(W - 22, W / 2 + 218), 30, 24, 18, 'ico_snd_on', () => audio.speak(this.speakText), { fill: 0x2b6cb0 }).setDepth(30);
 
     // HUD
     this.counter = new PearlCounter(this, 36, 12);
     this.counter.container.setDepth(40);
-    for (let i = 0; i < ROUNDS_PER_DIVE; i++) {
+    for (let i = 0; i < PEARLS_PER_DIVE; i++) {
       this.progress.push(this.add.image(W - 98 + i * 18, 12, 'pearl').setScale(1.4).setAlpha(0.3).setDepth(40));
     }
     homeButton(this, () => goto(this, 'Tank')).setDepth(40);
@@ -135,7 +137,37 @@ export class DiveScene extends Phaser.Scene {
     this.missesLog.push(this.misses);
     this.idx++;
     if (this.idx >= ROUNDS_PER_DIVE) this.finishDive();
-    else this.startRound();
+    else this.interlude(() => this.startRound());
+  }
+
+  /**
+   * A short, calm breather between puzzles: the sub cruises along while a sea creature swims past and
+   * is named out loud. Not skippable on purpose: it slows the pace down. The halfway one is a bit longer.
+   */
+  private interlude(done: () => void): void {
+    this.clearRound();
+    const halfway = this.idx === ROUNDS_PER_DIVE / 2;
+    const dur = halfway ? 4200 : 2800;
+    this.tweens.add({ targets: this.card, alpha: 0, duration: 250 });
+
+    const sp = pick(SPECIES.filter((s) => s.swim !== 'sand'));
+    const key = `fish_${sp.id}`;
+    const y = 96 + Math.random() * 56;
+    const fish = this.add.image(W + 70, y, key).setFlipX(true).setDepth(9).setScale(fitScale(this, key, 80, 48, 2.4, 0.8));
+    this.tweens.add({ targets: fish, x: -90, duration: dur + 600, ease: 'Sine.inOut', onComplete: () => fish.destroy() });
+    this.tweens.add({ targets: fish, y: y - 8, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+
+    // the sub glides forward, then settles back to where the next puzzle expects it
+    this.tweens.add({ targets: this.sub, x: W * 0.36, duration: 900, ease: 'Sine.inOut' });
+    this.tweens.add({ targets: this.sub, x: 40, duration: 600, delay: dur - 700, ease: 'Sine.inOut' });
+    if (halfway) sparkle(this, W / 2, 100, 10);
+
+    const line = `${halfway ? 'Halfway there! ' : ''}Look, a ${sp.name}!`;
+    this.time.delayedCall(500, () => audio.speak(line));
+    this.time.delayedCall(dur, () => {
+      this.tweens.add({ targets: this.card, alpha: 1, duration: 250 });
+      done();
+    });
   }
 
   private finishDive(): void {
@@ -221,9 +253,15 @@ export class DiveScene extends Phaser.Scene {
     audio.good();
     audio.speak(`${pick(PRAISE)} ${praise}`);
     this.tweens.add({ targets: this.sub, y: this.sub.y - 12, duration: 160, yoyo: true });
-    this.flyPearl(x, y);
-    const slot = this.progress[this.idx];
-    if (slot) this.tweens.add({ targets: slot, alpha: 1, scale: 2.2, duration: 220, yoyo: true, onComplete: () => slot.setScale(1.4) });
+    // praise after every puzzle, but a pearl only every PEARL_EVERY puzzles
+    const done = this.idx + 1;
+    const earnsPearl = done % PEARL_EVERY === 0;
+    if (earnsPearl) this.flyPearl(x, y);
+    const slot = this.progress[Math.floor(this.idx / PEARL_EVERY)];
+    if (slot) {
+      if (earnsPearl) this.tweens.add({ targets: slot, alpha: 1, scale: 2.2, duration: 220, yoyo: true, onComplete: () => slot.setScale(1.4) });
+      else this.tweens.add({ targets: slot, alpha: 0.6, duration: 220 }); // half-lit: one more puzzle for the pearl
+    }
     this.time.delayedCall(1500, () => this.nextRound());
   }
 

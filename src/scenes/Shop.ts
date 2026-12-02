@@ -3,7 +3,7 @@ import { DECOR, MAX_DECOR, W, numWord, type DecorDef } from '../data';
 import { audio } from '../audio';
 import { tankScreens } from '../collection';
 import { state, save } from '../save';
-import { PearlCounter, burst, fadeIn, fitScale, goto, homeButton, pixelText, sparkle, tileBg } from '../ui';
+import { PearlCounter, burst, fadeIn, fitScale, goto, homeButton, panel, pixelText, sparkle, tileBg } from '../ui';
 
 const SLOTS: { id: string; x: number; y: number }[] = [
   { id: 'rock', x: 34, y: 99 },
@@ -23,6 +23,9 @@ export class ShopScene extends Phaser.Scene {
   private crab!: Phaser.GameObjects.Image;
   private overlay: Phaser.GameObjects.GameObject[] = [];
   private busy = false;
+  /** Bumped whenever a purchase screen opens or closes, so late callbacks from an old one are ignored. */
+  private buyId = 0;
+  private completing = false;
   private items: { def: DecorDef; img: Phaser.GameObjects.Image }[] = [];
 
   constructor() {
@@ -32,6 +35,7 @@ export class ShopScene extends Phaser.Scene {
   create(): void {
     fadeIn(this);
     this.busy = false;
+    this.completing = false;
     this.overlay = [];
     this.items = [];
     tileBg(this, 'bg_shop', 120);
@@ -93,13 +97,25 @@ export class ShopScene extends Phaser.Scene {
 
   private openBuy(def: DecorDef): void {
     this.busy = true;
+    this.completing = false;
+    const myId = ++this.buyId;
     const keep = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
       this.overlay.push(o);
       return o;
     };
     const dim = keep(this.add.rectangle(W / 2, 120, W, 240, 0x07182c, 0.92).setDepth(100));
-    dim.setInteractive();
-    dim.on('pointerdown', () => this.closeBuy());
+    dim.setInteractive(); // swallows taps so nothing behind the overlay can be hit; only BACK closes it
+
+    // explicit BACK button, tucked in the corner away from the pearls so little fingers don't hit it by accident
+    const back = keep(this.add.container(38, 218).setDepth(105));
+    back.add(panel(this, 62, 22, 0x2b9a5a, 0x5fd18d, 0x186a3a));
+    back.add(pixelText(this, 'BACK', 0, 0, 2, 0xffffff));
+    back.setSize(62, 22).setInteractive({ useHandCursor: true });
+    back.on('pointerup', () => {
+      if (this.completing || myId !== this.buyId) return;
+      audio.tap();
+      this.closeBuy();
+    });
 
     const item = keep(this.add.image(W / 2, 88, def.tex).setScale(fitScale(this, def.tex, 96, 64, 3.4, 1.4)).setDepth(101));
     this.tweens.add({ targets: item, y: 84, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -107,6 +123,7 @@ export class ShopScene extends Phaser.Scene {
     tag.setDepth(101);
 
     let paid = 0;
+    let landed = 0;
     const n = def.price;
     const perRow = n <= 7 ? n : 10;
     const rows = Math.ceil(n / perRow);
@@ -130,8 +147,11 @@ export class ShopScene extends Phaser.Scene {
         this.tweens.add({
           targets: pearl, x: W / 2, y: 96, scale: 1, alpha: 0.2, duration: 380, ease: 'Quad.inOut',
           onComplete: () => {
+            if (myId !== this.buyId) return; // this purchase screen was already closed
             burst(this, W / 2, 90, 4);
-            if (paid === n) this.complete(def);
+            // count pearls that have actually arrived; charge exactly once, when the last one lands
+            landed++;
+            if (landed === n) this.complete(def, myId);
           },
         });
       });
@@ -139,11 +159,21 @@ export class ShopScene extends Phaser.Scene {
     this.crabSays(`${def.name}. That costs ${numWord(n)}. Tap each pearl to pay!`);
   }
 
-  private complete(def: DecorDef): void {
-    state.pearls -= def.price;
-    // new decorations land in the newest screen of the tank, so swiping finds them
+  private complete(def: DecorDef, myId: number): void {
+    if (this.completing || myId !== this.buyId) return; // never charge or place twice
+    if (state.pearls < def.price || state.decor.length >= MAX_DECOR) {
+      this.closeBuy();
+      return;
+    }
+    this.completing = true;
+    state.pearls = Math.max(0, state.pearls - def.price);
+    // spread decorations over the whole tank: land in whichever screen has the fewest
     const screens = tankScreens(state.fish.length + state.decor.length + 1);
-    const lo = 320 * (screens - 1) + 30;
+    const counts = Array.from({ length: screens }, (_v, s) => state.decor.filter((d) => Math.floor(d.x / 320) === s).length);
+    const least = Math.min(...counts);
+    const choices = counts.map((n, s) => (n === least ? s : -1)).filter((s) => s >= 0);
+    const page = choices[Math.floor(Math.random() * choices.length)];
+    const lo = 320 * page + 30;
     let x = lo + Math.round(Math.random() * 260);
     for (let tries = 0; tries < 40; tries++) {
       const cand = lo + Math.round(Math.random() * 260);
@@ -152,16 +182,21 @@ export class ShopScene extends Phaser.Scene {
         break;
       }
     }
+    this.registry.set('focusPage', page); // the tank opens on it
     state.decor.push({ id: def.id, x, y: 186 + Math.round(Math.random() * 12) });
     save();
     this.counter.setValue(state.pearls);
     audio.fanfare();
     sparkle(this, W / 2, 88, 14);
     this.crabSays(`You got a ${def.name}! It is in your tank!`);
-    this.time.delayedCall(1700, () => this.closeBuy());
+    this.time.delayedCall(1700, () => {
+      if (myId === this.buyId) this.closeBuy();
+    });
   }
 
   private closeBuy(): void {
+    this.buyId++;
+    this.completing = false;
     for (const o of this.overlay) {
       this.tweens.killTweensOf(o);
       o.destroy();

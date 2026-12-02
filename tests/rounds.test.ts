@@ -11,14 +11,17 @@ function rng(seed: number) {
 const levels: Level[] = [1, 2, 3];
 
 describe('round generation', () => {
-  it('plans five distinct rounds covering every skill family', () => {
+  it('plans a ten-round dive made of two balanced sets of five', () => {
     const seen = new Set<string>();
     for (let s = 0; s < 300; s++) {
       const plan = planDive(rng(s));
-      expect(plan.length).toBe(5);
-      expect(new Set(plan).size).toBe(5);
-      expect(plan).toContain('findLetter');
-      for (const fam of Object.values(FAMILIES)) expect(plan.some((k) => fam.includes(k))).toBe(true);
+      expect(plan.length).toBe(10);
+      for (const half of [plan.slice(0, 5), plan.slice(5)]) {
+        expect(new Set(half).size).toBe(5);
+        expect(half).toContain('findLetter');
+        for (const fam of Object.values(FAMILIES)) expect(half.some((k) => fam.includes(k))).toBe(true);
+      }
+      for (let i = 1; i < plan.length; i++) expect(plan[i]).not.toBe(plan[i - 1]); // never the same puzzle twice running
       plan.forEach((k) => seen.add(k));
     }
     // every kind is reachable

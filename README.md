@@ -31,7 +31,7 @@ iPad/Mac, Natural voices in Edge) makes the biggest difference.
    what comes next (color patterns *and* shape patterns) · which one is different?
    Wrong taps never cost anything; after two misses the right answer glows.
    Every round is read aloud (browser speech); the speaker button repeats it.
-2. **Catch** – a cut scene where the sub vacuums up a fish. There are 20 species
+2. **Catch** – a cut scene where the sub vacuums up a fish. There are 40 species
    (clownfish to whale shark, rarer ones turn up less often). A species she has not
    found yet joins the tank with a name and a letter; a repeat pays pearls instead
    (3 for common up to 10 for legendary). The odds favor species still missing.
@@ -88,3 +88,23 @@ The site is served from the `docs/` folder on `main` (Settings → Pages → Dep
 ## Screen shape
 
 The game is a fixed 240 px tall and its width follows the screen (never narrower than 4:3, up to about 20:9), so it fills a wide phone held sideways. Every scene lays itself out from the live width `W` in `src/data.ts`; backdrops are 320 px tiles mirrored across the width (`tileBg` in `src/ui.ts`). Rotating the phone re-fits and restarts the current screen. Saved decor positions stay in 320-px tank units and are stretched to the current width, so saves work on any screen shape.
+
+## Adding more fish
+
+Add a drawing function to `src/fishart.ts` (register it in `FISH_ART`) and one `sp(...)` line to `SPECIES` in `src/data.ts`. The fish book, catch odds, tank and tests pick it up automatically; the book adds pages as needed. Bump `MAX_FISH` if the collection outgrows it, and update the species count in `tests/collection.test.ts`.
+
+## Pacing
+
+A dive is **10 puzzles** (two balanced sets of five). Between puzzles there is a short, calm cruising
+scene (about 3 s; about 4 s at the halfway mark) where a sea creature swims past and is named out loud.
+Praise happens after every puzzle, but a pearl is only earned every second puzzle, so a dive still pays
+5 pearls and the shop economy is unchanged. The top-right progress row has 5 slots: half-lit after an
+odd puzzle, full after an even one.
+
+Knobs live in `src/rounds.ts`: `ROUNDS_PER_DIVE`, `PEARL_EVERY`. Interlude lengths are in `Dive.interlude()`.
+
+## Moving decorations between screens
+
+Drag a decoration to the left or right edge of the screen and the tank scrolls along with it; let go and
+it settles on the screen it was dropped in. New purchases land on whichever screen has the fewest
+decorations (not always the last one), and the tank opens on that screen after you buy.

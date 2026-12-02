@@ -50,7 +50,10 @@ export interface AddRound {
 }
 export type Round = FindRound | CountRound | PatternRound | AddRound | FindColorRound | FindShapeRound | OddRound;
 
-export const ROUNDS_PER_DIVE = 5;
+/** Pacing knobs: a longer dive, but pearls (the big reward) stay at one per PEARL_EVERY puzzles. */
+export const ROUNDS_PER_DIVE = 10;
+export const PEARL_EVERY = 2;
+export const PEARLS_PER_DIVE = ROUNDS_PER_DIVE / PEARL_EVERY;
 
 const pick = <T>(arr: readonly T[], rng: Rng): T => arr[Math.floor(rng() * arr.length)];
 const randInt = (lo: number, hi: number, rng: Rng) => lo + Math.floor(rng() * (hi - lo + 1));
@@ -89,8 +92,16 @@ export const FAMILIES: Record<string, RoundKind[]> = {
 };
 export const ALL_KINDS: RoundKind[] = Object.values(FAMILIES).flat();
 
-/** Five distinct rounds: one from each family, plus one more, in random order. */
+/** A dive is two sets of five (see planFive), with no puzzle repeated back to back across the join. */
 export function planDive(rng: Rng = Math.random): RoundKind[] {
+  const first = planFive(rng);
+  const second = planFive(rng);
+  if (first[first.length - 1] === second[0]) [second[0], second[1]] = [second[1], second[0]];
+  return [...first, ...second];
+}
+
+/** Five distinct rounds: one from each family, plus one more, in random order. */
+function planFive(rng: Rng): RoundKind[] {
   const picks: RoundKind[] = [
     pick(FAMILIES.math, rng),
     'findLetter',

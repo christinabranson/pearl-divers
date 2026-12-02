@@ -51,6 +51,7 @@ export function resetGame(): void {
 function normalize(parsed: Partial<SaveData>): SaveData {
   const merged = { ...fresh(), ...parsed } as SaveData;
   // drop anything referring to species we no longer have
+  merged.pearls = Math.max(0, Math.floor(Number(merged.pearls) || 0)); // heal an old double-charge bug
   merged.fish = merged.fish.filter((f) => speciesById(f.id).id === f.id);
   // the book remembers every collectable species she has found or still owns
   const collectable = new Set(SPECIES.map((sp) => sp.id));
