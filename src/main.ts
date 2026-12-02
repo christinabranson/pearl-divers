@@ -31,3 +31,10 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // handy for debugging / automated checks
 (window as unknown as { __pearl: object }).__pearl = { game, state };
+
+// Installable + offline: register the service worker (production only).
+if ('serviceWorker' in navigator && import.meta.env.PROD && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}

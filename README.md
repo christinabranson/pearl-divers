@@ -83,4 +83,4 @@ starting the Dive scene.
 
 ## Deploying
 
-The site is served from the `docs/` folder on `main` (Settings → Pages → Deploy from a branch → `main` / `/docs`). After changing the game, run `npm run pages` and commit the updated `docs/index.html`. It is one self-contained file, so it works under any path.
+The site is served from the `docs/` folder on `main` (Settings → Pages → Deploy from a branch → `main` / `/docs`). After changing the game, run `npm run pages` and commit the updated `docs/index.html`. `npm run pages` also copies the install files (manifest, icons, `sw.js`) next to it, which makes the game installable on Android (Chrome menu → Install app) and playable offline. Bump `CACHE` in `public/sw.js` if you ever need to force-refresh the offline cache.
