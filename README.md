@@ -1,4 +1,4 @@
-# Pearl Dive
+# Pearl Divers
 
 A retro, 90s-style math / letters / patterns game for toddlers, inspired by the
 feel of 1990s edutainment (dive, earn, decorate a fish tank). All art, sound and

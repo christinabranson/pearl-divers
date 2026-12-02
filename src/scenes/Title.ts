@@ -17,7 +17,7 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: pearl, y: 178, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
     pixelText(this, 'PEARL', 160, 34, 6, 0xffe14a);
-    pixelText(this, 'DIVE', 160, 78, 6, 0xff8fb3);
+    pixelText(this, 'DIVERS', 160, 78, 6, 0xff8fb3);
     this.add.rectangle(160, 104, 118, 2, 0xfff4d6, 0.6);
 
     const cue = this.add.image(160, 222, 'arrow').setScale(2.5).setAngle(0);
