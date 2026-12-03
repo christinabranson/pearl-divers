@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 
 const INK = '#14243d';
 
-class Px {
+export class Px {
   private m = new Map<number, string>();
   constructor(public w: number, public h: number) {}
   set(x: number, y: number, c: string): void {

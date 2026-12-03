@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { audio } from '../audio';
 import { fadeIn, goto, pixelText, ambientBubbles, tileBg } from '../ui';
+import { menuBar } from '../menubar';
+import { subKey } from '../shopart';
 import { W } from '../data';
 
 export class TitleScene extends Phaser.Scene {
@@ -12,8 +14,9 @@ export class TitleScene extends Phaser.Scene {
     tileBg(this, 'bg_water', 120);
     const cx = W / 2;
     ambientBubbles(this, 1);
+    menuBar(this, () => goto(this, 'Title'));
 
-    const sub = this.add.image(cx, 164, 'sub').setScale(1.9);
+    const sub = this.add.image(cx, 164, subKey(this)).setScale(1.9);
     this.tweens.add({ targets: sub, y: 156, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     const pearl = this.add.image(cx + 86, 184, 'pearl').setScale(2.4);
     this.tweens.add({ targets: pearl, y: 178, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });

@@ -1,14 +1,23 @@
 import Phaser from 'phaser';
-import { TILE_W, W, decorById, speciesById, type Species } from '../data';
+import { TILE_W, W, decorById, outfitById, speciesById, type Species } from '../data';
 import { audio } from '../audio';
 import { state, save } from '../save';
-import { openParentMenu } from '../parent';
-import { openMathGate } from '../gate';
+import { menuBar } from '../menubar';
+import { decorKey, outfitPose, subKey } from '../shopart';
 import { tankScreens } from '../collection';
-import { PearlCounter, burst, fadeIn, fitScale, goto, iconButton, pixelText, ambientBubbles } from '../ui';
+import { PearlCounter, burst, fadeIn, fitScale, goto, iconButton, pixelText, ambientBubbles, sparkle } from '../ui';
 
 const SAND_TOP = 170; // y where the sand starts (water above, bar below)
 const BAR_Y = 206;
+const SURFACE_Y = 56; // floating toys ride the top of the water
+
+interface Toy {
+  id: string;
+  img: Phaser.GameObjects.Image;
+  vx: number;
+  vy: number;
+  cool: number; // magic chest: next time it may open
+}
 
 interface Critter {
   sp: Species;
@@ -23,10 +32,13 @@ interface Critter {
   pause: number; // being petted: hold still until this time (ms)
   petAt: number;
   emoteAt: number;
+  hat?: Phaser.GameObjects.Image; // outfit
+  outfitId?: string;
 }
 
 export class TankScene extends Phaser.Scene {
   private critters: Critter[] = [];
+  private toys: Toy[] = [];
   private flakes: Phaser.GameObjects.Image[] = [];
   private labelTimer?: Phaser.Time.TimerEvent;
   private label?: Phaser.GameObjects.Container;
@@ -49,6 +61,7 @@ export class TankScene extends Phaser.Scene {
 
   create(data?: { arrive?: boolean }): void {
     this.critters = [];
+    this.toys = [];
     this.flakes = [];
     fadeIn(this);
 
@@ -80,52 +93,16 @@ export class TankScene extends Phaser.Scene {
     // creatures
     state.fish.forEach((f, i) => {
       const isNew = !!data?.arrive && i === state.fish.length - 1;
-      this.spawnFish(f.id, f.name, isNew);
+      this.spawnFish(f.id, f.name, isNew, f.outfit);
     });
 
     // HUD
-    const counter = new PearlCounter(this, 36, 14).container.setDepth(40).setScrollFactor(0);
-    // Parents: hold the pearl counter for 2 seconds to open the parent menu.
-    // A gold bar fills under the counter so it is clear something is happening.
-    const holdBar = this.add.graphics().setDepth(41).setScrollFactor(0);
-    const hold = { v: 0 };
-    let holdTween: Phaser.Tweens.Tween | undefined;
-    const drawHold = (): void => {
-      holdBar.clear();
-      if (hold.v <= 0) return;
-      holdBar.fillStyle(0x14243d, 1).fillRect(6, 27, 60, 5);
-      holdBar.fillStyle(0xffd34d, 1).fillRect(7, 28, Math.round(58 * hold.v), 3);
-    };
-    const stopHold = (): void => {
-      holdTween?.stop();
-      holdTween = undefined;
-      hold.v = 0;
-      drawHold();
-    };
-    counter.setSize(70, 28).setInteractive();
-    counter.on('pointerdown', () => {
-      stopHold();
-      holdTween = this.tweens.add({
-        targets: hold, v: 1, delay: 400, duration: 1600, ease: 'Linear', onUpdate: drawHold,
-        onComplete: () => {
-          holdTween = undefined;
-          stopHold();
-          openMathGate(this, {
-            title: 'GROWN-UPS ONLY',
-            blurb: 'SOLVE TO OPEN THE MENU',
-            onPass: () => openParentMenu(this, () => goto(this, 'Tank')),
-          });
-        },
-      });
-    });
-    counter.on('pointerup', stopHold);
-    counter.on('pointerout', stopHold);
-    // food jar: easy feeding without having to find a spot of water
-    iconButton(this, W - 54, 16, 30, 22, 'ico_food', () => this.sprinkle(), { iconScale: 1, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40).setScrollFactor(0);
+    new PearlCounter(this, 36, 27).container.setDepth(40).setScrollFactor(0);
+    menuBar(this, () => goto(this, 'Tank'));
     // Tap = mute/unmute. Hold ~1.2s = (parents) try the next voice.
     let held = false;
     let holdTimer: Phaser.Time.TimerEvent | undefined;
-    const snd = iconButton(this, W - 20, 16, 30, 22, state.muted ? 'ico_snd_off' : 'ico_snd_on', () => {
+    const snd = iconButton(this, W - 20, 27, 30, 22, state.muted ? 'ico_snd_off' : 'ico_snd_on', () => {
       if (held) return;
       audio.setMuted(!audio.muted);
       snd.destroy();
@@ -148,7 +125,7 @@ export class TankScene extends Phaser.Scene {
     this.arrows = null;
     if (this.screens > 1) {
       for (let i = 0; i < this.screens; i++) {
-        this.dots.push(this.add.image(W / 2 + (i - (this.screens - 1) / 2) * 12, 11, 'pearl').setScale(0.8).setDepth(40).setScrollFactor(0));
+        this.dots.push(this.add.image(W / 2 + (i - (this.screens - 1) / 2) * 12, 24, 'pearl').setScale(0.8).setDepth(40).setScrollFactor(0));
       }
       const mk = (x: number, ang: number) => this.add.image(x, 100, 'arrow').setScale(2).setAngle(ang).setDepth(40).setScrollFactor(0);
       this.arrows = { l: mk(10, 90), r: mk(W - 10, -90) };
@@ -172,15 +149,16 @@ export class TankScene extends Phaser.Scene {
     for (const [rx, ry] of [[1, 1], [W - 3, 1], [1, 100], [W - 3, 100], [1, BAR_Y - 4], [W - 3, BAR_Y - 4]] as const) frame.fillRect(rx, ry, 2, 2);
     // small icon tiles (dark blue, like the design), labelled underneath. DIVE sits on the right, next to SHOP.
     const tile = { fill: 0x2b5aa0, hi: 0xffd34d, lo: 0x0b1730 };
-    const gap = 46;
-    const items = [
-      { word: 'BOOK', tex: 'ico_book', scale: 1.4, go: 'Book', pulse: false },
-      { word: 'SHOP', tex: 'chest', scale: 0.7, go: 'Shop', pulse: false },
-      { word: 'DIVE', tex: 'sub', scale: 0.42, go: 'Dive', pulse: true },
+    const gap = 48;
+    const items: { word: string; tex: string; scale: number; act: () => void; pulse: boolean }[] = [
+      { word: 'FEED', tex: 'ico_food', scale: 1.4, act: () => this.sprinkle(), pulse: false },
+      { word: 'BOOK', tex: 'ico_book', scale: 1.4, act: () => goto(this, 'Book'), pulse: false },
+      { word: 'SHOP', tex: 'chest', scale: 0.7, act: () => goto(this, 'Shop'), pulse: false },
+      { word: 'DIVE', tex: subKey(this), scale: 0.42, act: () => goto(this, 'Dive'), pulse: true },
     ];
     items.forEach((it, i) => {
-      const x = W / 2 + (i - 1) * gap;
-      iconButton(this, x, 218, 38, 24, it.tex, () => goto(this, it.go), { iconScale: it.scale, pulse: it.pulse, ...tile }).setDepth(40).setScrollFactor(0);
+      const x = W / 2 + (i - 1.5) * gap;
+      iconButton(this, x, 218, 38, 24, it.tex, it.act, { iconScale: it.scale, pulse: it.pulse, ...tile }).setDepth(40).setScrollFactor(0);
       pixelText(this, it.word, x, 235, 1, 0xffffff).setDepth(40).setScrollFactor(0);
     });
 
@@ -262,25 +240,83 @@ export class TankScene extends Phaser.Scene {
     const obj = this.dragObj;
     if (!obj) return;
     obj.x = Phaser.Math.Clamp(p.x + this.cameras.main.scrollX - this.dragDX, 14, this.worldW - 14);
-    obj.y = Phaser.Math.Clamp(p.y - this.dragDY, SAND_TOP + 8, BAR_Y - 6);
+    obj.y = obj.getData('surface') ? SURFACE_Y : Phaser.Math.Clamp(p.y - this.dragDY, SAND_TOP + 8, BAR_Y - 6);
     obj.setDepth(6 + obj.y / 100);
   }
 
   private spawnDecor(i: number): void {
     const d = state.decor[i];
     const def = decorById(d.id);
-    const img = this.add.image(d.x * (W / TILE_W), d.y, def.tex).setOrigin(0.5, 1).setScale(fitScale(this, def.tex, 46, 54, 1.6));
-    img.setDepth(6 + d.y / 100);
+    const img = this.add.image(d.x * (W / TILE_W), def.surface ? SURFACE_Y : d.y, decorKey(this, def.id, def.tex)).setOrigin(0.5, 1).setScale(def.scale);
+    img.setDepth(6 + img.y / 100);
     img.setData('decorIndex', i);
     img.setData('decorName', def.name);
+    img.setData('surface', !!def.surface);
     img.setInteractive({ draggable: true, useHandCursor: true });
-    if (def.id === 'seaweed') {
+    if (def.id === 'seaweed' || def.id === 'kelp') {
       this.tweens.add({ targets: img, angle: { from: -3, to: 3 }, duration: 1800 + i * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      img.setOrigin(0.5, 1);
+    }
+    if (def.cat !== 'toy') return;
+    const toy: Toy = { id: def.id, img, vx: 0, vy: 0, cool: 0 };
+    this.toys.push(toy);
+    if (def.surface) {
+      // the ducky and the boat bob on the surface and drift a little
+      this.tweens.add({ targets: img, y: SURFACE_Y + 3, duration: 1100 + i * 90, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: img, angle: { from: -4, to: 4 }, duration: 1500 + i * 70, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
+    if (def.id === 'bubbler') {
+      this.time.addEvent({
+        delay: 380, loop: true,
+        callback: () => {
+          if (this.dragObj === img) return;
+          const b = this.add.image(img.x + (Math.random() - 0.5) * 4, img.y - img.displayHeight + 6, 'mbub').setScale(0.5 + Math.random() * 0.7).setAlpha(0.8).setDepth(6);
+          this.tweens.add({ targets: b, y: 30, x: b.x + (Math.random() - 0.5) * 24, alpha: 0.2, duration: 1800 + Math.random() * 900, onComplete: () => b.destroy() });
+        },
+      });
     }
   }
 
-  private spawnFish(id: string, name: string, arriving: boolean): void {
+  /** Toys that do something: fish nudge the ball around, the magic chest opens when a fish swims by. */
+  private updateToys(time: number, dt: number): void {
+    for (const t of this.toys) {
+      const { img } = t;
+      if (t.id === 'ball' && this.dragObj !== img) {
+        const floor = SAND_TOP + 20;
+        for (const c of this.critters) {
+          if (c.sp.swim === 'sand') continue;
+          const d = Phaser.Math.Distance.Between(img.x, img.y - 8, c.img.x, c.img.y);
+          if (d < 22 + c.img.displayWidth * 0.35) {
+            t.vx += ((img.x - c.img.x) / Math.max(d, 1)) * 70 * dt * 9;
+            t.vy -= 38 * dt * 9;
+          }
+        }
+        t.vy += 22 * dt; // sinks slowly
+        t.vx *= 0.985;
+        t.vy *= 0.985;
+        img.x = Phaser.Math.Clamp(img.x + t.vx * dt, 14, this.worldW - 14);
+        img.y += t.vy * dt;
+        if (img.y > floor) { img.y = floor; t.vy = -Math.abs(t.vy) * 0.45; }
+        if (img.y < 60) { img.y = 60; t.vy = Math.abs(t.vy) * 0.3; }
+        if (img.x <= 14 || img.x >= this.worldW - 14) t.vx *= -0.5;
+        img.setDepth(6 + img.y / 100);
+        img.setAngle(img.angle + t.vx * dt * 2);
+      }
+      if (t.id === 'magicchest' && time > t.cool && this.dragObj !== img) {
+        for (const c of this.critters) {
+          if (Phaser.Math.Distance.Between(img.x, img.y - 12, c.img.x, c.img.y) < 54) {
+            t.cool = time + 7000;
+            img.setTexture('t_magicchest_open');
+            audio.coin();
+            sparkle(this, img.x, img.y - 26, 8);
+            this.time.delayedCall(2000, () => img.setTexture('t_magicchest'));
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  private spawnFish(id: string, name: string, arriving: boolean, outfit?: string): void {
     const sp = speciesById(id);
     const onSand = sp.swim === 'sand';
     const base = fitScale(this, `fish_${sp.id}`, 56, 40, 1.7, 1);
@@ -296,6 +332,11 @@ export class TankScene extends Phaser.Scene {
       base,
       phase: Math.random() * 6, eating: false, pause: 0, petAt: 0, emoteAt: 0,
     };
+    const o = outfit ? outfitById(outfit) : undefined;
+    if (o) {
+      c.hat = this.add.image(x, y, o.tex).setDepth(img.depth + 0.1);
+      c.outfitId = o.id;
+    }
     this.critters.push(c);
     // a tap says the name; rubbing a fish with a finger pets it
     img.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -467,6 +508,12 @@ export class TankScene extends Phaser.Scene {
       // hard size limit: a fish never grows past a gulp-bump above its normal size
       const lim = c.base * 1.2;
       if (img.scaleX > lim || img.scaleY > lim) img.setScale(c.base);
+    }
+    this.updateToys(time, dt);
+    for (const c of this.critters) {
+      if (!c.hat) continue;
+      const pose = outfitPose(c.outfitId ?? 'partyhat', c.img.displayWidth, c.img.displayHeight, c.img.flipX);
+      c.hat.setOrigin(0.5, pose.originY).setScale(pose.s).setPosition(c.img.x + pose.x, c.img.y + pose.y).setAngle(c.img.angle).setDepth(c.img.depth + 0.1);
     }
   }
 

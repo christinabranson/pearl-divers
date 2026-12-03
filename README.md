@@ -125,5 +125,20 @@ Parents can turn on **Calm mode** (Parents menu) to keep the shark and kraken aw
 
 ## Grown-ups gate
 
-The Parents menu (hold the pearl counter) now opens only after solving a two-digit math problem on a
+The File and Parents menus now open only after solving a two-digit math problem on a
 keypad (`src/gate.ts`). Starting over asks for a second, fresh problem. Three wrong answers lock it for a minute.
+
+## Shop, paint and outfits
+
+The shop has four tabs. **Decor** (now right-sized: small things stay small, the castle, ship, arch and
+lighthouse are tall), **Toys** (ball the fish nudge around, bubble machine, magic chest that opens when a
+fish swims by, floating ducky and toy boat), **Paint** (8 colors, bought once for 3 pearls, then free to apply
+to the sub or to every decoration of a kind) and **Outfits** (flower, bow, party hat, shades, crown, worn per fish).
+Everything is paid for by tapping pearls one at a time, like decor always was.
+
+## Menu bar and difficulty
+
+A classic-Mac style bar runs along the top of every screen. **File** holds the save slots, a copy of the
+current game and Start Over; **Parents** holds the voice, per-save puzzle difficulty (easier / auto / harder, one
+step either side of the automatic level) and Calm mode. Both sit behind the grown-ups math gate, which stays
+unlocked for 30 seconds once solved. The tank's bottom dock is now FEED, BOOK, SHOP, DIVE.

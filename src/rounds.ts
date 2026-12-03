@@ -241,4 +241,12 @@ export function adaptLevel(p: Progress, missesPerRound: number[]): Progress {
   return { level, streak, struggle };
 }
 
+/** Parents can nudge how hard the puzzles are, per save, without stopping the gentle auto-adjusting. */
+export type Difficulty = 'easier' | 'auto' | 'harder';
+export const DIFFICULTIES: Difficulty[] = ['easier', 'auto', 'harder'];
+export function effectiveLevel(level: Level, d: Difficulty): Level {
+  const shift = d === 'easier' ? -1 : d === 'harder' ? 1 : 0;
+  return Math.max(1, Math.min(3, level + shift)) as Level;
+}
+
 export const colorCount = COLORS.length;

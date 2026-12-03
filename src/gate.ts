@@ -12,6 +12,10 @@ export const LOCKOUT_MS = 60_000;
 let misses = 0;
 let lockUntil = 0;
 
+let unlockedUntil = 0;
+/** After solving the gate once, the menus stay open to grown-ups for a little while. */
+export const menusUnlocked = (): boolean => Date.now() < unlockedUntil;
+
 export interface GateOpts {
   title: string;
   blurb?: string;
@@ -104,6 +108,7 @@ export function openMathGate(scene: Phaser.Scene, o: GateOpts): void {
     if (Number(entry) === problem.answer) {
       misses = 0;
       audio.good();
+      if (!o.danger) unlockedUntil = Date.now() + 30_000;
       close();
       o.onPass();
     } else wrong();

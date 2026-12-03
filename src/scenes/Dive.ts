@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, COLOR_NAMES, OOPS, PRAISE, SHAPES, SPECIES, W, numWord } from '../data';
 import {
-  makeRound, planDive, adaptLevel, ROUNDS_PER_DIVE, PEARL_EVERY, PEARLS_PER_DIVE,
+  makeRound, planDive, adaptLevel, effectiveLevel, ROUNDS_PER_DIVE, PEARL_EVERY, PEARLS_PER_DIVE,
   type Round, type FindRound, type CountRound, type PatternRound, type AddRound,
   type FindColorRound, type FindShapeRound, type OddRound,
 } from '../rounds';
@@ -9,6 +9,8 @@ import { audio } from '../audio';
 import { planEvent, type EventKind, type EventPlan } from '../eventplan';
 import { playEvent } from '../events';
 import { state, save } from '../save';
+import { menuBar } from '../menubar';
+import { subKey } from '../shopart';
 import {
   PearlCounter, ambientBubbles, burst, fadeIn, fitScale, goto, homeButton, iconButton, panel, pixelText, sparkle, tileBg,
 } from '../ui';
@@ -26,7 +28,7 @@ interface Bub {
   value: string;
 }
 
-const CARD_Y = 52;
+const CARD_Y = 66;
 let lastEvent: EventKind | null = null; // so the same event doesn't come two dives in a row
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
@@ -76,7 +78,7 @@ export class DiveScene extends Phaser.Scene {
     ambientBubbles(this, 1);
     tileBg(this, 'bg_sand', 222, 5);
 
-    this.sub = this.add.image(40, 190, 'sub').setScale(1.15).setDepth(8);
+    this.sub = this.add.image(40, 190, subKey(this)).setScale(1.15).setDepth(8);
     this.tweens.add({ targets: this.sub, y: 184, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
     // prompt card + speaker (replays the spoken instruction)
@@ -85,7 +87,7 @@ export class DiveScene extends Phaser.Scene {
     this.card = card;
     this.promptLayer = this.add.container(0, 0).setDepth(22);
     // "say it again" (a speech bubble, not a speaker, so it isn't mistaken for mute); dimmed while muted
-    const say = iconButton(this, Math.min(W - 22, W / 2 + 218), 30, 24, 18, 'ico_say', () => audio.speak(this.speakText), { fill: 0x2b6cb0 });
+    const say = iconButton(this, Math.min(W - 22, W / 2 + 218), 46, 24, 18, 'ico_say', () => audio.speak(this.speakText), { fill: 0x2b6cb0 });
     say.setDepth(30).setAlpha(audio.muted ? 0.4 : 1);
 
     // real sound on/off, flipped in place so the round in progress isn't restarted
@@ -98,12 +100,13 @@ export class DiveScene extends Phaser.Scene {
     snd.setDepth(40);
 
     // HUD
-    this.counter = new PearlCounter(this, 36, 12);
+    this.counter = new PearlCounter(this, 36, 26);
     this.counter.container.setDepth(40);
     for (let i = 0; i < PEARLS_PER_DIVE; i++) {
-      this.progress.push(this.add.image(W - 98 + i * 18, 12, 'pearl').setScale(1.4).setAlpha(0.3).setDepth(40));
+      this.progress.push(this.add.image(W - 98 + i * 18, 26, 'pearl').setScale(1.4).setAlpha(0.3).setDepth(40));
     }
     homeButton(this, () => goto(this, 'Tank')).setDepth(40);
+    menuBar(this, () => goto(this, 'Tank'));
 
     this.time.delayedCall(450, () => this.startRound());
   }
@@ -115,7 +118,7 @@ export class DiveScene extends Phaser.Scene {
     this.locked = false;
     this.misses = 0;
     const kind = this.plan[this.idx];
-    const round = makeRound(kind as Round['kind'], state.level);
+    const round = makeRound(kind as Round['kind'], effectiveLevel(state.level, state.difficulty));
     this.round = round;
     switch (round.kind) {
       case 'findNumber':

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { hasGlyph } from './sprites';
+import { subKey } from './shopart';
 import { audio } from './audio';
 import { state } from './save';
 import { W, TILE_W } from './data';
@@ -162,7 +163,7 @@ export class PearlCounter {
 
 /** Little sub icon (bottom-right) that always means "go home". */
 export function homeButton(scene: Phaser.Scene, onClick: () => void): Phaser.GameObjects.Container {
-  return iconButton(scene, W - 24, 222, 40, 26, 'sub', onClick, { iconScale: 0.42, fill: 0x2b6cb0 });
+  return iconButton(scene, W - 24, 222, 40, 26, subKey(scene), onClick, { iconScale: 0.42, fill: 0x2b6cb0 });
 }
 
 /** Burst of small bubbles. */

@@ -1,11 +1,12 @@
 import { STARTER_FISH, FISH_NAMES, SPECIES, speciesById } from './data';
-import type { Level } from './rounds';
+import type { Difficulty, Level } from './rounds';
 
 export interface SaveData {
   pearls: number;
-  fish: { id: string; name: string }[];
+  fish: { id: string; name: string; outfit?: string }[];
   decor: { id: string; x: number; y: number }[];
   level: Level;
+  difficulty: Difficulty; // parents: nudge the puzzles easier or harder (per save)
   streak: number;
   struggle: number;
   muted: boolean;
@@ -14,6 +15,10 @@ export interface SaveData {
   voice: string; // preferred speech voice name ('' = automatic)
   tankSeen: number; // widest tank (in screens) she has been shown, to celebrate growth once
   found: string[]; // every collectable species she has ever caught (the fish book)
+  paints: string[]; // paint colors she has bought (ids from PAINTS)
+  subColor: string; // paint on her submarine ('' = the original yellow)
+  decorPaint: Record<string, string>; // decoration id -> paint color, applied to every one of that kind
+  outfits: string[]; // outfits she has bought (ids from OUTFITS); worn per fish via fish[i].outfit
 }
 
 // Four save slots. Slot 1 keeps the original key, so a game saved before slots
@@ -32,6 +37,7 @@ function fresh(): SaveData {
       { id: 'rock', x: 262, y: 194 },
     ],
     level: 1,
+    difficulty: 'auto',
     streak: 0,
     struggle: 0,
     muted: false,
@@ -40,6 +46,10 @@ function fresh(): SaveData {
     voice: '',
     tankSeen: 1,
     found: [...STARTER_FISH],
+    paints: ['yellow'],
+    subColor: '',
+    decorPaint: {},
+    outfits: [],
   };
 }
 

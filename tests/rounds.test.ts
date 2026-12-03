@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { makeRound, planDive, adaptLevel, ALL_KINDS, FAMILIES, type Level } from '../src/rounds';
+import { makeRound, planDive, adaptLevel, effectiveLevel, ALL_KINDS, FAMILIES, type Level } from '../src/rounds';
 
 // seeded rng so failures are reproducible
 function rng(seed: number) {
@@ -153,5 +153,15 @@ describe('adaptive difficulty', () => {
     expect(s.level).toBe(2);
     s = adaptLevel(s, [3, 3, 3, 3, 3]);
     expect(s.level).toBe(1);
+  });
+});
+
+describe('parent difficulty setting', () => {
+  it('shifts the adaptive level by one and stays inside 1..3', () => {
+    expect(effectiveLevel(2, 'auto')).toBe(2);
+    expect(effectiveLevel(2, 'easier')).toBe(1);
+    expect(effectiveLevel(2, 'harder')).toBe(3);
+    expect(effectiveLevel(1, 'easier')).toBe(1);
+    expect(effectiveLevel(3, 'harder')).toBe(3);
   });
 });

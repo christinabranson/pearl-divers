@@ -581,7 +581,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   ringGrid(11, '#e4f9ff', 'rgba(190,235,255,0.35)', false).toTexture(scene, 'mbub');
   COLORS.forEach((c, i) => gemGrid(c).toTexture(scene, `gem_${i}`));
   SHAPES.forEach((n) => shapeGrid(n).toTexture(scene, `shape_${n}`));
-  for (const d of DECOR) DECOR_ART[d.tex]().toTexture(scene, d.tex);
+  for (const d of DECOR) DECOR_ART[d.tex]?.().toTexture(scene, d.tex); // shop extras are drawn in shopart.ts
   sparkGrid().toTexture(scene, 'spark');
   arrowGrid().toTexture(scene, 'arrow');
   speakerGrid(true).toTexture(scene, 'ico_snd_on');
