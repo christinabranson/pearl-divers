@@ -97,7 +97,6 @@ export class TankScene extends Phaser.Scene {
     });
 
     // HUD
-    new PearlCounter(this, 36, 27).container.setDepth(40).setScrollFactor(0);
     menuBar(this, () => goto(this, 'Tank'));
 
 
@@ -127,20 +126,25 @@ export class TankScene extends Phaser.Scene {
     frame.fillStyle(0x6b4a99, 1).fillRect(0, 0, W, 1).fillRect(0, 0, 1, BAR_Y);
     frame.fillStyle(0xffd34d, 1);
     for (const [rx, ry] of [[1, 1], [W - 3, 1], [1, 100], [W - 3, 100], [1, BAR_Y - 4], [W - 3, BAR_Y - 4]] as const) frame.fillRect(rx, ry, 2, 2);
-    // small icon tiles (dark blue, like the design), labelled underneath. DIVE sits on the right, next to SHOP.
+    // small icon tiles (dark blue, like the design), labelled underneath. Order: DIVE, BOOK, SHOP, FEED, PEARLS.
     const tile = { fill: 0x2b5aa0, hi: 0xffd34d, lo: 0x0b1730 };
     const gap = 48;
     const items: { word: string; tex: string; scale: number; act: () => void; pulse: boolean }[] = [
-      { word: 'FEED', tex: 'ico_food', scale: 1.4, act: () => this.sprinkle(), pulse: false },
+      { word: 'DIVE', tex: subKey(this), scale: 0.42, act: () => goto(this, 'Dive'), pulse: true },
       { word: 'BOOK', tex: 'ico_book', scale: 1.4, act: () => goto(this, 'Book'), pulse: false },
       { word: 'SHOP', tex: 'chest', scale: 0.7, act: () => goto(this, 'Shop'), pulse: false },
-      { word: 'DIVE', tex: subKey(this), scale: 0.42, act: () => goto(this, 'Dive'), pulse: true },
+      { word: 'FEED', tex: 'ico_food', scale: 1.4, act: () => this.sprinkle(), pulse: false },
     ];
+    // order: DIVE, BOOK, SHOP, FEED, then the pearl count (the group is centred as a whole)
+    const x0 = W / 2 - 108;
     items.forEach((it, i) => {
-      const x = W / 2 + (i - 1.5) * gap;
+      const x = x0 + i * gap;
       iconButton(this, x, 218, 38, 24, it.tex, it.act, { iconScale: it.scale, pulse: it.pulse, ...tile }).setDepth(40).setScrollFactor(0);
       pixelText(this, it.word, x, 235, 1, 0xffffff).setDepth(40).setScrollFactor(0);
     });
+    const px = x0 + 3 * gap + 60;
+    new PearlCounter(this, px, 218).container.setDepth(40).setScrollFactor(0);
+    pixelText(this, 'PEARLS', px, 235, 1, 0xffffff).setDepth(40).setScrollFactor(0);
 
     // empty water: a tap feeds the fish, a swipe slides the tank
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
