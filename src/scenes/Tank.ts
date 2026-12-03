@@ -165,14 +165,19 @@ export class TankScene extends Phaser.Scene {
     frame.fillStyle(0x6b4a99, 1).fillRect(0, 0, W, 1).fillRect(0, 0, 1, BAR_Y);
     frame.fillStyle(0xffd34d, 1);
     for (const [rx, ry] of [[1, 1], [W - 3, 1], [1, 100], [W - 3, 100], [1, BAR_Y - 4], [W - 3, BAR_Y - 4]] as const) frame.fillRect(rx, ry, 2, 2);
-    const sp = 102 + (W - 320) * 0.2; // gap between the bottom buttons grows on wide screens
-    iconButton(this, W / 2 - sp, 219, 70, 18, 'sub', () => goto(this, 'Dive'), { iconScale: 0.4, pulse: true, fill: 0x2b9a5a, hi: 0x5fd18d, lo: 0x186a3a }).setDepth(40).setScrollFactor(0);
-    iconButton(this, W / 2, 219, 70, 18, 'ico_book', () => goto(this, 'Book'), { iconScale: 1, fill: 0x6a3fb0, hi: 0xa57be8, lo: 0x44287a }).setDepth(40).setScrollFactor(0);
-    iconButton(this, W / 2 + sp, 219, 70, 18, 'chest', () => goto(this, 'Shop'), { iconScale: 0.6, fill: 0xb8743a, hi: 0xe0a060, lo: 0x7a4519 }).setDepth(40).setScrollFactor(0);
-    // labels under the bottom buttons so it's clear what each one does
-    for (const [lx, word] of [[W / 2 - sp, 'DIVE'], [W / 2, 'BOOK'], [W / 2 + sp, 'SHOP']] as const) {
-      pixelText(this, word, lx, 235, 1, 0xffffff).setDepth(40).setScrollFactor(0);
-    }
+    // small icon tiles (dark blue, like the design), labelled underneath. DIVE sits on the right, next to SHOP.
+    const tile = { fill: 0x2b5aa0, hi: 0xffd34d, lo: 0x0b1730 };
+    const gap = 46;
+    const items = [
+      { word: 'BOOK', tex: 'ico_book', scale: 1.4, go: 'Book', pulse: false },
+      { word: 'SHOP', tex: 'chest', scale: 0.7, go: 'Shop', pulse: false },
+      { word: 'DIVE', tex: 'sub', scale: 0.42, go: 'Dive', pulse: true },
+    ];
+    items.forEach((it, i) => {
+      const x = W / 2 + (i - 1) * gap;
+      iconButton(this, x, 218, 38, 24, it.tex, () => goto(this, it.go), { iconScale: it.scale, pulse: it.pulse, ...tile }).setDepth(40).setScrollFactor(0);
+      pixelText(this, it.word, x, 235, 1, 0xffffff).setDepth(40).setScrollFactor(0);
+    });
 
     // empty water: a tap feeds the fish, a swipe slides the tank
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
