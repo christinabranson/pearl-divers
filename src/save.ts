@@ -9,6 +9,7 @@ export interface SaveData {
   streak: number;
   struggle: number;
   muted: boolean;
+  calm: boolean; // parents: no big sea creatures (shark, kraken) in the random events
   dives: number;
   voice: string; // preferred speech voice name ('' = automatic)
   tankSeen: number; // widest tank (in screens) she has been shown, to celebrate growth once
@@ -34,6 +35,7 @@ function fresh(): SaveData {
     streak: 0,
     struggle: 0,
     muted: false,
+    calm: false,
     dives: 0,
     voice: '',
     tankSeen: 1,
@@ -43,7 +45,7 @@ function fresh(): SaveData {
 
 /** Erase everything except her voice and sound settings. */
 export function resetGame(): void {
-  const keep = { voice: state.voice, muted: state.muted };
+  const keep = { voice: state.voice, muted: state.muted, calm: state.calm };
   Object.assign(state, fresh(), keep);
   save();
 }
@@ -120,7 +122,7 @@ export function slotSummaries(): (SlotSummary | null)[] {
 export function switchSlot(i: number): void {
   if (i === activeSlot || i < 0 || i >= SLOT_COUNT) return;
   save();
-  const keep = { voice: state.voice, muted: state.muted };
+  const keep = { voice: state.voice, muted: state.muted, calm: state.calm };
   const next = { ...(readSlot(i) ?? fresh()), ...keep };
   activeSlot = i;
   try {

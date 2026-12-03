@@ -3,6 +3,7 @@ import { TILE_W, W, decorById, speciesById, type Species } from '../data';
 import { audio } from '../audio';
 import { state, save } from '../save';
 import { openParentMenu } from '../parent';
+import { openMathGate } from '../gate';
 import { tankScreens } from '../collection';
 import { PearlCounter, burst, fadeIn, fitScale, goto, iconButton, pixelText, ambientBubbles } from '../ui';
 
@@ -109,7 +110,11 @@ export class TankScene extends Phaser.Scene {
         onComplete: () => {
           holdTween = undefined;
           stopHold();
-          openParentMenu(this, () => goto(this, 'Tank'));
+          openMathGate(this, {
+            title: 'GROWN-UPS ONLY',
+            blurb: 'SOLVE TO OPEN THE MENU',
+            onPass: () => openParentMenu(this, () => goto(this, 'Tank')),
+          });
         },
       });
     });

@@ -1,95 +1,66 @@
-// Hidden parent menu: pick a voice, manage save slots, or start over. It opens
-// only after holding the pearl counter, and erasing needs a second, longer hold.
+// Parent menu: pick a voice, turn calm mode on, manage save slots, or start over.
+// It opens only after holding the pearl counter AND solving the grown-ups math
+// gate; erasing a save needs a second, fresh problem.
 import Phaser from 'phaser';
 import { audio } from './audio';
-import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, resetGame, slotSummaries, switchSlot } from './save';
+import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, resetGame, save, slotSummaries, state, switchSlot } from './save';
 import { TOTAL_SPECIES } from './collection';
 import { W } from './data';
-import { NAVY, panel, pixelText } from './ui';
-
-const ERASE_MS = 2500;
-
-/** Collects overlay objects, pins them to the screen (the tank scrolls) and can remove them all. */
-function overlay(scene: Phaser.Scene): {
-  keep: <T extends Phaser.GameObjects.GameObject>(o: T) => T;
-  close: () => void;
-  button: (x: number, y: number, w: number, h: number, label: string, fill: number, hi: number, lo: number) => Phaser.GameObjects.Container;
-} {
-  const objs: Phaser.GameObjects.GameObject[] = [];
-  const keep = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
-    (o as unknown as Phaser.GameObjects.Components.ScrollFactor).setScrollFactor(0);
-    objs.push(o);
-    return o;
-  };
-  const close = (): void => {
-    for (const o of objs) {
-      scene.tweens.killTweensOf(o);
-      o.destroy();
-    }
-  };
-  const button = (x: number, y: number, w: number, h: number, label: string, fill: number, hi: number, lo: number): Phaser.GameObjects.Container => {
-    const c = scene.add.container(x, y).setDepth(202);
-    c.add(panel(scene, w, h, fill, hi, lo));
-    c.add(pixelText(scene, label, 0, 0, 2, 0xffffff));
-    c.setSize(w, h).setInteractive({ useHandCursor: true });
-    return keep(c);
-  };
-  return { keep, close, button };
-}
+import { openMathGate } from './gate';
+import { overlay, panel, pixelText } from './ui';
 
 export function openParentMenu(scene: Phaser.Scene, onReset: () => void): void {
   const { keep, close, button } = overlay(scene);
   const dim = keep(scene.add.rectangle(W / 2, 120, W, 240, 0x07182c, 0.94).setDepth(200));
   dim.setInteractive();
-  keep(panel(scene, 230, 184, 0x1b3a6a, 0x3a64a0, 0x10264a).setPosition(W / 2, 122).setDepth(201));
-  keep(pixelText(scene, 'PARENTS', W / 2, 50, 3, 0xffe14a)).setDepth(202);
+  keep(panel(scene, 230, 200, 0x1b3a6a, 0x3a64a0, 0x10264a).setPosition(W / 2, 120).setDepth(201));
+  keep(pixelText(scene, 'PARENTS', W / 2, 36, 3, 0xffe14a)).setDepth(202);
 
-  button(W / 2, 78, 170, 24, 'NEXT VOICE', 0x2b6cb0, 0x63a4e8, 0x174a82).on('pointerup', () => {
+  button(W / 2, 64, 170, 22, 'NEXT VOICE', 0x2b6cb0, 0x63a4e8, 0x174a82).on('pointerup', () => {
     audio.tap();
     audio.nextVoice();
   });
 
-  button(W / 2, 106, 170, 24, 'SAVES', 0x6a3fb0, 0xa57be8, 0x44287a).on('pointerup', () => {
+  // calm mode: no big sea creatures (shark, kraken) in the random events
+  const calmFill = (): [number, number, number] => (state.calm ? [0x2b9a5a, 0x5fd18d, 0x186a3a] : [0x6a4a8a, 0x9a7ac0, 0x42285a]);
+  const calm = button(W / 2, 91, 170, 22, '', ...calmFill());
+  const calmLabel = (): void => {
+    calm.removeAll(true);
+    calm.add(panel(scene, 170, 22, ...calmFill()));
+    calm.add(pixelText(scene, state.calm ? 'CALM MODE ON' : 'CALM MODE OFF', 0, 0, 2, 0xffffff));
+  };
+  calmLabel();
+  calm.on('pointerup', () => {
+    audio.tap();
+    state.calm = !state.calm;
+    save();
+    calmLabel();
+  });
+  keep(pixelText(scene, 'CALM = NO BIG SHARKS OR KRAKENS', W / 2, 108, 1, 0xbfe0ff)).setDepth(202);
+
+  button(W / 2, 128, 170, 22, 'SAVES', 0x6a3fb0, 0xa57be8, 0x44287a).on('pointerup', () => {
     audio.tap();
     close();
     openSaves(scene, onReset, () => openParentMenu(scene, onReset));
   });
 
-  const erase = button(W / 2, 134, 170, 24, 'START OVER', 0xb02a2a, 0xe86a6a, 0x701818);
-  keep(pixelText(scene, 'HOLD TO ERASE THIS SAVE', W / 2, 152, 1, 0xffd0d0)).setDepth(202);
-  const bar = keep(scene.add.graphics().setDepth(203));
-  let held: Phaser.Tweens.Tween | undefined;
-  const progress = { v: 0 };
-  const draw = (): void => {
-    bar.clear();
-    bar.fillStyle(NAVY, 1).fillRect(W / 2 - 80, 158, 160, 5);
-    bar.fillStyle(0xffd34d, 1).fillRect(W / 2 - 79, 159, Math.round(158 * progress.v), 3);
-  };
-  draw();
-  const cancel = (): void => {
-    held?.stop();
-    held = undefined;
-    progress.v = 0;
-    draw();
-  };
-  erase.on('pointerdown', () => {
-    held?.stop();
-    progress.v = 0;
-    held = scene.tweens.add({
-      targets: progress, v: 1, duration: ERASE_MS, ease: 'Linear',
-      onUpdate: draw,
-      onComplete: () => {
-        held = undefined;
+  button(W / 2, 155, 170, 22, 'START OVER', 0xb02a2a, 0xe86a6a, 0x701818).on('pointerup', () => {
+    audio.tap();
+    close();
+    openMathGate(scene, {
+      title: 'ERASE THIS SAVE?',
+      blurb: 'SOLVE TO CONFIRM',
+      okLabel: 'ERASE',
+      danger: true,
+      onPass: () => {
         resetGame();
-        close();
         onReset();
       },
+      onCancel: () => openParentMenu(scene, onReset),
     });
   });
-  erase.on('pointerup', cancel);
-  erase.on('pointerout', cancel);
 
-  button(W / 2, 190, 170, 24, 'CLOSE', 0x2b9a5a, 0x5fd18d, 0x186a3a).on('pointerup', () => {
+  button(W / 2, 190, 170, 22, 'CLOSE', 0x2b9a5a, 0x5fd18d, 0x186a3a).on('pointerup', () => {
     audio.tap();
     close();
   });

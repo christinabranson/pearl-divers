@@ -218,3 +218,31 @@ export function ambientBubbles(scene: Phaser.Scene, depth = 1, width = W): void 
     },
   });
 }
+
+/** Collects overlay objects, pins them to the screen (the tank scrolls) and can remove them all. */
+export function overlay(scene: Phaser.Scene): {
+  keep: <T extends Phaser.GameObjects.GameObject>(o: T) => T;
+  close: () => void;
+  button: (x: number, y: number, w: number, h: number, label: string, fill: number, hi: number, lo: number) => Phaser.GameObjects.Container;
+} {
+  const objs: Phaser.GameObjects.GameObject[] = [];
+  const keep = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+    (o as unknown as Phaser.GameObjects.Components.ScrollFactor).setScrollFactor(0);
+    objs.push(o);
+    return o;
+  };
+  const close = (): void => {
+    for (const o of objs) {
+      scene.tweens.killTweensOf(o);
+      o.destroy();
+    }
+  };
+  const button = (x: number, y: number, w: number, h: number, label: string, fill: number, hi: number, lo: number): Phaser.GameObjects.Container => {
+    const c = scene.add.container(x, y).setDepth(202);
+    c.add(panel(scene, w, h, fill, hi, lo));
+    c.add(pixelText(scene, label, 0, 0, 2, 0xffffff));
+    c.setSize(w, h).setInteractive({ useHandCursor: true });
+    return keep(c);
+  };
+  return { keep, close, button };
+}

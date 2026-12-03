@@ -6,6 +6,8 @@ import {
   type FindColorRound, type FindShapeRound, type OddRound,
 } from '../rounds';
 import { audio } from '../audio';
+import { planEvent, type EventKind, type EventPlan } from '../eventplan';
+import { playEvent } from '../events';
 import { state, save } from '../save';
 import {
   PearlCounter, ambientBubbles, burst, fadeIn, fitScale, goto, homeButton, iconButton, panel, pixelText, sparkle, tileBg,
@@ -25,6 +27,7 @@ interface Bub {
 }
 
 const CARD_Y = 52;
+let lastEvent: EventKind | null = null; // so the same event doesn't come two dives in a row
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
 export class DiveScene extends Phaser.Scene {
@@ -49,6 +52,7 @@ export class DiveScene extends Phaser.Scene {
   private qSlot?: { x: number; y: number };
   private fishIcons: Phaser.GameObjects.Image[] = [];
   private counting = false;
+  private eventPlan: EventPlan | null = null; // at most one rare sea event per dive
 
   constructor() {
     super('Dive');
@@ -60,6 +64,9 @@ export class DiveScene extends Phaser.Scene {
     const forced = (window as unknown as { __pearlPlan?: string[] }).__pearlPlan;
     if (forced) this.plan = forced.slice();
     this.idx = 0;
+    // debug/test hook: window.__pearlEvent = 'shark' | 'kraken' | 'boat' | 'surprise' forces one at the first breather
+    const forcedEvent = (window as unknown as { __pearlEvent?: EventKind }).__pearlEvent;
+    this.eventPlan = forcedEvent ? { at: 1, kind: forcedEvent } : planEvent(state.calm, lastEvent);
     this.missesLog = [];
     this.bubbles = [];
     this.progress = [];
@@ -158,23 +165,34 @@ export class DiveScene extends Phaser.Scene {
   private interlude(done: () => void): void {
     this.clearRound();
     const halfway = this.idx === ROUNDS_PER_DIVE / 2;
-    const dur = halfway ? 4200 : 2800;
+    const ev = this.eventPlan && this.eventPlan.at === this.idx ? this.eventPlan : null;
+    let dur = halfway ? 4200 : 2800;
     this.tweens.add({ targets: this.card, alpha: 0, duration: 250 });
 
-    const sp = pick(SPECIES.filter((s) => s.swim !== 'sand'));
-    const key = `fish_${sp.id}`;
-    const y = 96 + Math.random() * 56;
-    const fish = this.add.image(W + 70, y, key).setFlipX(true).setDepth(9).setScale(fitScale(this, key, 80, 48, 2.4, 0.8));
-    this.tweens.add({ targets: fish, x: -90, duration: dur + 600, ease: 'Sine.inOut', onComplete: () => fish.destroy() });
-    this.tweens.add({ targets: fish, y: y - 8, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    if (ev) {
+      // the one rare event of this dive replaces the usual passing fish
+      this.eventPlan = null;
+      lastEvent = ev.kind;
+      const run = playEvent(this, ev.kind);
+      dur = run.ms;
+      this.time.delayedCall(600, () => audio.speak(run.intro));
+      this.time.delayedCall(dur - 1900, () => audio.speak(run.outro));
+    } else {
+      const sp = pick(SPECIES.filter((s) => s.swim !== 'sand'));
+      const key = `fish_${sp.id}`;
+      const y = 96 + Math.random() * 56;
+      const fish = this.add.image(W + 70, y, key).setFlipX(true).setDepth(9).setScale(fitScale(this, key, 80, 48, 2.4, 0.8));
+      this.tweens.add({ targets: fish, x: -90, duration: dur + 600, ease: 'Sine.inOut', onComplete: () => fish.destroy() });
+      this.tweens.add({ targets: fish, y: y - 8, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      const line = `${halfway ? 'Halfway there! ' : ''}Look, a ${sp.name}!`;
+      this.time.delayedCall(500, () => audio.speak(line));
+    }
 
     // the sub glides forward, then settles back to where the next puzzle expects it
     this.tweens.add({ targets: this.sub, x: W * 0.36, duration: 900, ease: 'Sine.inOut' });
     this.tweens.add({ targets: this.sub, x: 40, duration: 600, delay: dur - 700, ease: 'Sine.inOut' });
     if (halfway) sparkle(this, W / 2, 100, 10);
 
-    const line = `${halfway ? 'Halfway there! ' : ''}Look, a ${sp.name}!`;
-    this.time.delayedCall(500, () => audio.speak(line));
     this.time.delayedCall(dur, () => {
       this.tweens.add({ targets: this.card, alpha: 1, duration: 250 });
       done();

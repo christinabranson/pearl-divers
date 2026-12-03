@@ -108,3 +108,22 @@ Knobs live in `src/rounds.ts`: `ROUNDS_PER_DIVE`, `PEARL_EVERY`. Interlude lengt
 Drag a decoration to the left or right edge of the screen and the tank scrolls along with it; let go and
 it settles on the screen it was dropped in. New purchases land on whichever screen has the fewest
 decorations (not always the last one), and the tank opens on that screen after you buy.
+
+## Random sea events
+
+Rare surprises make a dive feel alive. A dive has a 25% chance of one event, never more than one,
+and it plays in a breather between puzzles (not the first, the halfway one, or the last):
+
+- **Shark**: a big shark cruises past, small fish scatter, tap it and it grins.
+- **Kraken**: rises from the right, sweeps its tentacles across, sinks away.
+- **Fishing boat**: drops a line; fish steer clear of the hook; nobody is ever caught.
+- **Surprise from above**: something plops to the floor and every fish flees with a shocked thought bubble.
+
+Parents can turn on **Calm mode** (Parents menu) to keep the shark and kraken away. Events are planned in
+`src/eventplan.ts` and drawn in `src/events.ts` / `src/eventart.ts`. For testing, set
+`window.__pearlEvent = 'shark' | 'kraken' | 'boat' | 'surprise'` before starting a dive.
+
+## Grown-ups gate
+
+The Parents menu (hold the pearl counter) now opens only after solving a two-digit math problem on a
+keypad (`src/gate.ts`). Starting over asks for a second, fresh problem. Three wrong answers lock it for a minute.
