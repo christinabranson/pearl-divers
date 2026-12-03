@@ -43,6 +43,7 @@ export class DiveScene extends Phaser.Scene {
   private promptLayer!: Phaser.GameObjects.Container;
   private counter!: PearlCounter;
   private card!: Phaser.GameObjects.Graphics;
+  private sayDim: () => void = () => {};
   private progress: Phaser.GameObjects.Image[] = [];
   private sub!: Phaser.GameObjects.Image;
   private hintTween?: Phaser.Tweens.Tween;
@@ -89,15 +90,14 @@ export class DiveScene extends Phaser.Scene {
     // "say it again" (a speech bubble, not a speaker, so it isn't mistaken for mute); dimmed while muted
     const say = iconButton(this, Math.min(W - 22, W / 2 + 218), 46, 24, 18, 'ico_say', () => audio.speak(this.speakText), { fill: 0x2b6cb0 });
     say.setDepth(30).setAlpha(audio.muted ? 0.4 : 1);
+    // a label so grown-ups know what the button does
+    const sayX = Math.min(W - 22, W / 2 + 218);
+    const sayLabel = this.add.container(0, 0).setDepth(30);
+    sayLabel.add([pixelText(this, 'SAY IT', sayX - 8, 62, 1, 0xbfe3ff), pixelText(this, 'AGAIN', sayX - 8, 71, 1, 0xbfe3ff)]);
+    sayLabel.setAlpha(audio.muted ? 0.4 : 1);
+    this.sayDim = (): void => { say.setAlpha(audio.muted ? 0.4 : 1); sayLabel.setAlpha(audio.muted ? 0.4 : 1); };
 
-    // real sound on/off, flipped in place so the round in progress isn't restarted
-    const snd = iconButton(this, 24, 222, 40, 26, audio.muted ? 'ico_snd_off' : 'ico_snd_on', () => {
-      audio.setMuted(!audio.muted);
-      (snd.list[1] as Phaser.GameObjects.Image).setTexture(audio.muted ? 'ico_snd_off' : 'ico_snd_on');
-      say.setAlpha(audio.muted ? 0.4 : 1);
-      if (!audio.muted) audio.speak(this.speakText);
-    }, { fill: 0x2b6cb0 });
-    snd.setDepth(40);
+
 
     // HUD
     this.counter = new PearlCounter(this, 36, 26);
@@ -106,7 +106,10 @@ export class DiveScene extends Phaser.Scene {
       this.progress.push(this.add.image(W - 98 + i * 18, 26, 'pearl').setScale(1.4).setAlpha(0.3).setDepth(40));
     }
     homeButton(this, () => goto(this, 'Tank')).setDepth(40);
-    menuBar(this, () => goto(this, 'Tank'));
+    menuBar(this, () => goto(this, 'Tank'), () => {
+      this.sayDim();
+      if (!audio.muted) audio.speak(this.speakText);
+    });
 
     this.time.delayedCall(450, () => this.startRound());
   }

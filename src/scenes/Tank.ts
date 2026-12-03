@@ -99,27 +99,7 @@ export class TankScene extends Phaser.Scene {
     // HUD
     new PearlCounter(this, 36, 27).container.setDepth(40).setScrollFactor(0);
     menuBar(this, () => goto(this, 'Tank'));
-    // Tap = mute/unmute. Hold ~1.2s = (parents) try the next voice.
-    let held = false;
-    let holdTimer: Phaser.Time.TimerEvent | undefined;
-    const snd = iconButton(this, W - 20, 27, 30, 22, state.muted ? 'ico_snd_off' : 'ico_snd_on', () => {
-      if (held) return;
-      audio.setMuted(!audio.muted);
-      snd.destroy();
-      this.scene.restart();
-    }, { iconScale: 1 });
-    snd.on('pointerdown', () => {
-      held = false;
-      holdTimer?.remove();
-      holdTimer = this.time.delayedCall(1200, () => {
-        held = true;
-        if (!state.muted) audio.nextVoice();
-      });
-    });
-    const cancelHold = () => holdTimer?.remove();
-    snd.on('pointerout', cancelHold);
-    snd.on('pointerup', cancelHold);
-    snd.setDepth(40).setScrollFactor(0);
+
 
     // page dots and edge arrows say the tank is wider than the screen
     this.arrows = null;

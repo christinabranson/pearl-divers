@@ -11,7 +11,7 @@ import { NAVY, pixelText } from './ui';
 
 export const MENU_H = 14;
 
-export function menuBar(scene: Phaser.Scene, onReset: () => void): void {
+export function menuBar(scene: Phaser.Scene, onReset: () => void, onMute?: () => void): void {
   const D = 90;
   const g = scene.add.graphics().setDepth(D).setScrollFactor(0);
   g.fillStyle(0xdcdcdc, 1).fillRect(0, 0, W, MENU_H - 1);
@@ -46,5 +46,21 @@ export function menuBar(scene: Phaser.Scene, onReset: () => void): void {
   };
   item('FILE', 20, 26, 'file');
   item('PARENTS', 50, 50, 'parents');
+  // SOUND: a plain on/off toggle (not gated; it's the one menu a kid might poke, and that's fine)
+  const sx = 112, sw = 70;
+  let st = pixelText(scene, '', 0, 0, 1, 0x14243d, null);
+  const label = (): void => {
+    st.destroy();
+    st = pixelText(scene, audio.muted ? 'SOUND OFF' : 'SOUND ON', sx + sw / 2, 6, 1, audio.muted ? 0xb23a3a : 0x14243d, null).setDepth(D + 2).setScrollFactor(0);
+  };
+  label();
+  const sb = scene.add.rectangle(sx + sw / 2, MENU_H / 2 - 1, sw, MENU_H - 2, 0x000000, 0).setDepth(D + 1).setScrollFactor(0);
+  sb.setInteractive({ useHandCursor: true });
+  sb.on('pointerup', () => {
+    audio.setMuted(!audio.muted);
+    if (!audio.muted) audio.tap();
+    label();
+    onMute?.();
+  });
   pixelText(scene, `SLOT ${getActiveSlot() + 1}`, W - 26, 6, 1, 0x14243d, null).setDepth(D + 2).setScrollFactor(0);
 }
