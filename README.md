@@ -47,7 +47,11 @@ iPad/Mac, Natural voices in Edge) makes the biggest difference.
    fish from early versions still load but are not part of the book.
 4. **Shop** – spend pearls on decorations by *counting pearls* into the price.
 
-Difficulty adapts quietly (levels 1-3) from how many misses a dive had; see
+Difficulty adapts quietly (levels 1-3) from how many misses a dive had: a near-flawless dive
+(about one miss in ten puzzles or fewer) moves her up straight away, a clean one counts as half a step,
+and two rough dives in a row move her down. Within a dive, a flawless first five makes the second five
+one level harder (and five-plus misses makes them easier). The same puzzle is not re-drawn if it was one
+of her last two of that kind. See
 `src/rounds.ts` (`levelCfg`, `adaptLevel`). Level 1 uses 3 colors/shapes and
 "odd one" differs by color only; level 2 adds shapes; level 3 uses 6 colors and
 6 shapes and mixes both.

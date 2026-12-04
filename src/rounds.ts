@@ -91,7 +91,7 @@ const SHAPE_PATTERN_POOL = [0, 2, 3, 4];
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 const levelCfg = {
-  1: { numMax: 5, letters: 6, choices: 3, countMax: 3, sumMax: 3, motifs: ['AB'], patLen: 3, patChoices: 2,
+  1: { numMax: 5, letters: 6, choices: 3, countMax: 3, sumMax: 4, motifs: ['AB'], patLen: 3, patChoices: 2,
     colorsN: 3, shapesN: 3, oddMode: 'color', oddItems: 4, cmpMax: 5, cmpDiff: 2, fewer: 0, seqLen: 3, seqMax: 5 },
   2: { numMax: 10, letters: 13, choices: 4, countMax: 5, sumMax: 5, motifs: ['AB'], patLen: 4, patChoices: 2,
     colorsN: 4, shapesN: 5, oddMode: 'shape', oddItems: 4, cmpMax: 7, cmpDiff: 2, fewer: 0.4, seqLen: 4, seqMax: 10 },
@@ -248,6 +248,38 @@ export function makeRound(kind: RoundKind, level: Level, rng: Rng = Math.random)
   }
 }
 
+/** A short fingerprint of a round, to avoid showing the same puzzle again and again. */
+export function roundSig(r: Round): string {
+  switch (r.kind) {
+    case 'findNumber': case 'findLetter': return `${r.kind}:${r.target}`;
+    case 'count': return `count:${r.target}`;
+    case 'add': return `add:${Math.min(r.a, r.b)}+${Math.max(r.a, r.b)}`;
+    case 'compare': return `compare:${r.ask}:${Math.min(...r.counts)}-${Math.max(...r.counts)}`;
+    case 'nextNumber': return `next:${r.seq.join(',')}:${r.gap}`;
+    case 'findColor': case 'findShape': return `${r.kind}:${r.target}`;
+    case 'pattern': case 'patternShape': return `${r.kind}:${r.shown.join('')}:${r.answer}`;
+    case 'oddOne': return `odd:${r.items[0].shape}${r.items[0].color}:${r.items[r.odd].shape}${r.items[r.odd].color}`;
+  }
+}
+
+/** Like makeRound, but re-draws (a few times) if it is one of the last two puzzles of this kind she saw. */
+export function makeFreshRound(kind: RoundKind, level: Level, recent: readonly string[], rng: Rng = Math.random): Round {
+  const sameKind = recent.filter((s) => s.startsWith(`${kindTag(kind)}:`)).slice(-2);
+  let r = makeRound(kind, level, rng);
+  for (let i = 0; i < 20 && sameKind.includes(roundSig(r)); i++) r = makeRound(kind, level, rng);
+  return r;
+}
+const kindTag = (k: RoundKind): string => (k === 'nextNumber' ? 'next' : k === 'oddOne' ? 'odd' : k);
+
+/**
+ * Respond within a dive: after the first five puzzles, a flawless run nudges the second five up a
+ * level, and a rough run (5+ misses) eases them down. Not saved; the whole dive still feeds adaptLevel.
+ */
+export function midDiveShift(firstHalfMisses: number[]): -1 | 0 | 1 {
+  const total = firstHalfMisses.reduce((a, b) => a + b, 0);
+  return total === 0 ? 1 : total >= 5 ? -1 : 0;
+}
+
 export interface Progress {
   level: Level;
   streak: number; // clean dives in a row
@@ -260,7 +292,8 @@ export function adaptLevel(p: Progress, missesPerRound: number[]): Progress {
   const avg = total / Math.max(1, missesPerRound.length);
   let { level, streak, struggle } = p;
   if (avg <= 0.6) {
-    streak++;
+    // a near-flawless dive counts double, so a kid who is clearly ready moves up after one
+    streak += avg <= 0.2 ? 2 : 1;
     struggle = 0;
   } else if (avg >= 2) {
     struggle++;
@@ -283,9 +316,11 @@ export function adaptLevel(p: Progress, missesPerRound: number[]): Progress {
 /** Parents can nudge how hard the puzzles are, per save, without stopping the gentle auto-adjusting. */
 export type Difficulty = 'easier' | 'auto' | 'harder';
 export const DIFFICULTIES: Difficulty[] = ['easier', 'auto', 'harder'];
+export function shiftLevel(level: Level, by: number): Level {
+  return Math.max(1, Math.min(3, level + by)) as Level;
+}
 export function effectiveLevel(level: Level, d: Difficulty): Level {
-  const shift = d === 'easier' ? -1 : d === 'harder' ? 1 : 0;
-  return Math.max(1, Math.min(3, level + shift)) as Level;
+  return shiftLevel(level, d === 'easier' ? -1 : d === 'harder' ? 1 : 0);
 }
 
 export const colorCount = COLORS.length;

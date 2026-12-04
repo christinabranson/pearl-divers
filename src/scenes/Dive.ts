@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, COLOR_NAMES, OOPS, PRAISE, SHAPES, SPECIES, W, numWord } from '../data';
 import {
-  makeRound, planDive, adaptLevel, effectiveLevel, ROUNDS_PER_DIVE, PEARL_EVERY, PEARLS_PER_DIVE,
+  makeFreshRound, roundSig, midDiveShift, shiftLevel, planDive, adaptLevel, effectiveLevel, ROUNDS_PER_DIVE, PEARL_EVERY, PEARLS_PER_DIVE,
   type Round, type FindRound, type CountRound, type PatternRound, type AddRound,
   type FindColorRound, type FindShapeRound, type OddRound, type CompareRound, type NextNumberRound,
 } from '../rounds';
@@ -29,6 +29,7 @@ interface Bub {
 }
 
 const CARD_Y = 66;
+const recentRounds: string[] = []; // fingerprints of the last puzzles, so the same one doesn't keep coming back
 let lastEvent: EventKind | null = null; // so the same event doesn't come two dives in a row
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
@@ -122,7 +123,12 @@ export class DiveScene extends Phaser.Scene {
     this.locked = false;
     this.misses = 0;
     const kind = this.plan[this.idx];
-    const round = makeRound(kind as Round['kind'], effectiveLevel(state.level, state.difficulty));
+    // the second half of a dive responds to how the first half went (see midDiveShift)
+    const shift = this.idx >= ROUNDS_PER_DIVE / 2 ? midDiveShift(this.missesLog.slice(0, ROUNDS_PER_DIVE / 2)) : 0;
+    const level = shiftLevel(effectiveLevel(state.level, state.difficulty), shift);
+    const round = makeFreshRound(kind as Round['kind'], level, recentRounds);
+    recentRounds.push(roundSig(round));
+    if (recentRounds.length > 14) recentRounds.shift();
     this.round = round;
     switch (round.kind) {
       case 'findNumber':
