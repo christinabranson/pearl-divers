@@ -12,20 +12,16 @@ function rng(seed: number) {
 }
 
 describe('grown-ups gate', () => {
-  it('always makes a solvable, easy problem with an answer of 10 or more', () => {
-    const kinds = new Set<string>();
+  it('always asks basic multiplication with both numbers under 10', () => {
     for (let s = 0; s < 500; s++) {
       const p = makeProblem(rng(s));
-      const m = /^(\d+) ([+\-X]) (\d+) = \?$/.exec(p.text);
+      const m = /^(\d) X (\d) = \?$/.exec(p.text);
       expect(m, p.text).not.toBeNull();
-      const [a, op, b] = [Number(m![1]), m![2], Number(m![3])];
-      kinds.add(op);
-      expect(op === '+' ? a + b : op === '-' ? a - b : a * b).toBe(p.answer);
+      const [a, b] = [Number(m![1]), Number(m![2])];
+      expect(a).toBeLessThan(10);
+      expect(b).toBeLessThan(10);
+      expect(p.answer).toBe(a * b);
       expect(p.answer).toBeGreaterThan(9);
-      expect(p.answer).toBeLessThan(100);
-      expect(Math.max(a, b)).toBeLessThan(30);
-      expect(p.answer).toBeLessThan(10000);
     }
-    expect(kinds.size).toBe(3);
   });
 });
