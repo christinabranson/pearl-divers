@@ -11,6 +11,10 @@ import { NAVY, pixelText } from './ui';
 
 export const MENU_H = 14;
 
+const PAD = 9; // space either side of each item's label
+const INK = 0x14243d;
+const textW = (str: string): number => str.length * 6 - 1;
+
 export function menuBar(scene: Phaser.Scene, onReset: () => void, onMute?: () => void): void {
   const D = 90;
   const g = scene.add.graphics().setDepth(D).setScrollFactor(0);
@@ -18,7 +22,6 @@ export function menuBar(scene: Phaser.Scene, onReset: () => void, onMute?: () =>
   g.fillStyle(0xffffff, 1).fillRect(0, 0, W, 1);
   g.fillStyle(0x9a9a9a, 1).fillRect(0, MENU_H - 2, W, 1);
   g.fillStyle(NAVY, 1).fillRect(0, MENU_H - 1, W, 1);
-  scene.add.image(10, 7, 'pearl').setScale(0.8).setDepth(D + 1).setScrollFactor(0);
 
   const open = (which: 'file' | 'parents'): void => {
     audio.tap();
@@ -26,41 +29,46 @@ export function menuBar(scene: Phaser.Scene, onReset: () => void, onMute?: () =>
     if (menusUnlocked()) go();
     else openMathGate(scene, { title: 'GROWN-UPS ONLY', blurb: 'SOLVE TO OPEN THE MENUS', onPass: go });
   };
-  const item = (label: string, x: number, w: number, which: 'file' | 'parents'): void => {
-    const bg = scene.add.rectangle(x + w / 2, MENU_H / 2 - 1, w, MENU_H - 2, 0x000000, 0).setDepth(D + 1).setScrollFactor(0);
-    const t = pixelText(scene, label, x + w / 2, 6, 1, 0x14243d, null).setDepth(D + 2).setScrollFactor(0);
+
+  // a clickable label that highlights (black on white) while pressed, like a real menu title
+  const item = (x: number, label: () => string, color: () => number, onUp: () => void, widestLabel = ''): { setLabel: () => void; width: number } => {
+    const widest = Math.max(textW(label()), textW(widestLabel));
+    const w = widest + PAD * 2;
+    const bg = scene.add.rectangle(x + w / 2, (MENU_H - 1) / 2, w, MENU_H - 1, 0x000000, 0).setDepth(D + 1).setScrollFactor(0);
+    let t: Phaser.GameObjects.Container;
+    const draw = (tint = color()): void => {
+      t?.destroy();
+      t = pixelText(scene, label(), x + PAD + textW(label()) / 2, 6, 1, tint, null).setDepth(D + 2).setScrollFactor(0);
+    };
+    draw();
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerdown', () => {
       bg.setFillStyle(0x000000, 1);
-      t.list.forEach((c) => (c as Phaser.GameObjects.Image).setTint(0xffffff));
+      draw(0xffffff);
     });
-    bg.on('pointerout', () => {
+    const release = (): void => {
       bg.setFillStyle(0x000000, 0);
-      t.list.forEach((c) => (c as Phaser.GameObjects.Image).setTint(0x14243d));
-    });
+      draw();
+    };
+    bg.on('pointerout', release);
     bg.on('pointerup', () => {
-      bg.setFillStyle(0x000000, 0);
-      t.list.forEach((c) => (c as Phaser.GameObjects.Image).setTint(0x14243d));
-      open(which);
+      release();
+      onUp();
     });
+    return { setLabel: () => draw(), width: w };
   };
-  item('FILE', 20, 26, 'file');
-  item('PARENTS', 50, 50, 'parents');
-  // SOUND: a plain on/off toggle (not gated; it's the one menu a kid might poke, and that's fine)
-  const sx = 112, sw = 70;
-  let st = pixelText(scene, '', 0, 0, 1, 0x14243d, null);
-  const label = (): void => {
-    st.destroy();
-    st = pixelText(scene, audio.muted ? 'SOUND OFF' : 'SOUND ON', sx + sw / 2, 6, 1, audio.muted ? 0xb23a3a : 0x14243d, null).setDepth(D + 2).setScrollFactor(0);
-  };
-  label();
-  const sb = scene.add.rectangle(sx + sw / 2, MENU_H / 2 - 1, sw, MENU_H - 2, 0x000000, 0).setDepth(D + 1).setScrollFactor(0);
-  sb.setInteractive({ useHandCursor: true });
-  sb.on('pointerup', () => {
+
+  let x = 0;
+  x += item(x, () => 'FILE', () => INK, () => open('file')).width;
+  x += item(x, () => 'PARENTS', () => INK, () => open('parents')).width;
+  // SOUND: a plain on/off toggle (not gated); reserve room for the longer label so nothing shifts
+  const sound = item(x, () => (audio.muted ? 'SOUND OFF' : 'SOUND ON'), () => (audio.muted ? 0xb23a3a : INK), () => {
     audio.setMuted(!audio.muted);
     if (!audio.muted) audio.tap();
-    label();
+    sound.setLabel();
     onMute?.();
-  });
-  pixelText(scene, `SLOT ${getActiveSlot() + 1}`, W - 26, 6, 1, 0x14243d, null).setDepth(D + 2).setScrollFactor(0);
+  }, 'SOUND OFF');
+
+  // right edge: which save is being played
+  pixelText(scene, `GAME: SLOT ${getActiveSlot() + 1}`, W - PAD - textW('GAME: SLOT 1') / 2, 6, 1, INK, null).setDepth(D + 2).setScrollFactor(0);
 }
