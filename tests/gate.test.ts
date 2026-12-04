@@ -12,7 +12,7 @@ function rng(seed: number) {
 }
 
 describe('grown-ups gate', () => {
-  it('always makes a solvable, two-digit problem with a positive answer', () => {
+  it('always makes a solvable, easy problem with an answer of 10 or more', () => {
     const kinds = new Set<string>();
     for (let s = 0; s < 500; s++) {
       const p = makeProblem(rng(s));
@@ -22,6 +22,8 @@ describe('grown-ups gate', () => {
       kinds.add(op);
       expect(op === '+' ? a + b : op === '-' ? a - b : a * b).toBe(p.answer);
       expect(p.answer).toBeGreaterThan(9);
+      expect(p.answer).toBeLessThan(100);
+      expect(Math.max(a, b)).toBeLessThan(30);
       expect(p.answer).toBeLessThan(10000);
     }
     expect(kinds.size).toBe(3);

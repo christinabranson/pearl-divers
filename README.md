@@ -125,7 +125,7 @@ Parents can turn on **Calm mode** (Parents menu) to keep the shark and kraken aw
 
 ## Grown-ups gate
 
-The File and Parents menus now open only after solving a two-digit math problem on a
+The File and Parents menus now open only after solving an easy grown-up math problem (like 17 + 6 or 24 - 8 or 7 X 8) on a
 keypad (`src/gate.ts`). Starting over asks for a second, fresh problem. Three wrong answers lock it for a minute.
 
 ## Shop, paint and outfits
