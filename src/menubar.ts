@@ -6,7 +6,7 @@ import { audio } from './audio';
 import { W } from './data';
 import { menusUnlocked, openMathGate } from './gate';
 import { openFileMenu, openParentMenu } from './parent';
-import { getActiveSlot } from './save';
+import { activeSlotName } from './save';
 import { NAVY, pixelText } from './ui';
 
 export const MENU_H = 14;
@@ -70,5 +70,13 @@ export function menuBar(scene: Phaser.Scene, onReset: () => void, onMute?: () =>
   }, 'SOUND OFF');
 
   // right edge: which save is being played
-  pixelText(scene, `GAME: SLOT ${getActiveSlot() + 1}`, W - PAD - textW('GAME: SLOT 1') / 2, 6, 1, INK, null).setDepth(D + 2).setScrollFactor(0);
+  let gameLabel: Phaser.GameObjects.Container | null = null;
+  const drawGame = (): void => {
+    gameLabel?.destroy();
+    const str = `GAME: ${activeSlotName()}`;
+    gameLabel = pixelText(scene, str, W - PAD - textW(str) / 2, 6, 1, INK, null).setDepth(D + 2).setScrollFactor(0);
+  };
+  drawGame();
+  scene.game.events.on('slotname', drawGame);
+  scene.events.once('shutdown', () => scene.game.events.off('slotname', drawGame));
 }

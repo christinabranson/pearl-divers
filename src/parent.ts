@@ -3,7 +3,8 @@
 // gate; erasing a save needs a second, fresh problem.
 import Phaser from 'phaser';
 import { audio } from './audio';
-import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, resetGame, save, slotSummaries, state, switchSlot } from './save';
+import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, renameSlot, resetGame, save, slotSummaries, state, switchSlot } from './save';
+import { openNameEntry } from './keyboard';
 import { DIFFICULTIES } from './rounds';
 import { TOTAL_SPECIES } from './collection';
 import { W } from './data';
@@ -80,32 +81,35 @@ function openSaves(scene: Phaser.Scene, onSwitch: () => void, onBack: () => void
   const dim = keep(scene.add.rectangle(W / 2, 120, W, 240, 0x07182c, 0.94).setDepth(200));
   dim.setInteractive();
   keep(panel(scene, 290, 204, 0x1b3a6a, 0x3a64a0, 0x10264a).setPosition(W / 2, 120).setDepth(201));
-  keep(pixelText(scene, 'SAVES', W / 2, 32, 3, 0xffe14a)).setDepth(202);
+  keep(pixelText(scene, 'SAVES', W / 2, 30, 3, 0xffe14a)).setDepth(202);
 
   const active = getActiveSlot();
   const sums = slotSummaries();
   for (let i = 0; i < SLOT_COUNT; i++) {
-    const y = 58 + i * 29;
+    const y = 61 + i * 30;
     const s = sums[i];
     const isActive = i === active;
     const c = scene.add.container(W / 2, y).setDepth(202);
     c.add(
-      isActive ? panel(scene, 262, 26, 0x2b9a5a, 0x5fd18d, 0x186a3a)
-        : s ? panel(scene, 262, 26, 0x2b6cb0, 0x63a4e8, 0x174a82)
-          : panel(scene, 262, 26, 0x10294a, 0x1a3a64, 0x0a1a30),
+      isActive ? panel(scene, 262, 29, 0x2b9a5a, 0x5fd18d, 0x186a3a)
+        : s ? panel(scene, 262, 29, 0x2b6cb0, 0x63a4e8, 0x174a82)
+          : panel(scene, 262, 29, 0x10294a, 0x1a3a64, 0x0a1a30),
     );
-    c.add(pixelText(scene, String(i + 1), -116, 0, 3, 0xffe14a));
     if (s) {
-      c.add(scene.add.image(-84, 0, 'pearl').setScale(1.1));
-      c.add(pixelText(scene, String(s.pearls), -58, 0, 2, 0xffffff));
-      c.add(scene.add.image(-16, 0, 'fish_clownfish').setScale(0.55));
-      c.add(pixelText(scene, String(s.fish), 12, 0, 2, 0xffffff));
-      c.add(scene.add.image(40, 0, 'ico_book').setScale(0.9));
-      c.add(pixelText(scene, `${s.found}/${TOTAL_SPECIES}`, 82, 0, 2, 0xffffff));
+      // name on top, what is in the save underneath
+      const name = pixelText(scene, s.name, 0, -5, 2, 0xffffff);
+      name.x = -124 + name.width / 2;
+      c.add(name);
+      c.add(scene.add.image(-118, 9, 'pearl').setScale(0.7));
+      c.add(pixelText(scene, String(s.pearls), -106 + (String(s.pearls).length * 6) / 2, 9, 1, 0xffe14a, null));
+      c.add(scene.add.image(-62, 9, 'fish_clownfish').setScale(0.36));
+      c.add(pixelText(scene, String(s.fish), -46 + (String(s.fish).length * 6) / 2, 9, 1, 0xffffff, null));
+      c.add(scene.add.image(-12, 9, 'ico_book').setScale(0.55));
+      c.add(pixelText(scene, `${s.found}/${TOTAL_SPECIES}`, 2 + (`${s.found}/${TOTAL_SPECIES}`.length * 6) / 2, 9, 1, 0xffffff, null));
     } else {
-      c.add(pixelText(scene, 'EMPTY', 0, 0, 2, 0x6a8ac0, null));
+      c.add(pixelText(scene, `${i + 1}  EMPTY`, 0, 0, 2, 0x6a8ac0, null));
     }
-    c.setSize(262, 26).setInteractive({ useHandCursor: true });
+    c.setSize(262, 29).setInteractive({ useHandCursor: true });
     keep(c);
     c.on('pointerup', () => {
       if (isActive) return;
@@ -114,9 +118,27 @@ function openSaves(scene: Phaser.Scene, onSwitch: () => void, onBack: () => void
       close();
       onSwitch();
     });
+    if (s) {
+      // RENAME: a small tile on the right of the row (sits above the row, so it gets the tap)
+      const r = scene.add.container(W / 2 + 104, y).setDepth(204);
+      r.add(panel(scene, 44, 21, 0x6a3fb0, 0xa57be8, 0x44287a));
+      r.add(pixelText(scene, 'EDIT', 0, 0, 1, 0xffffff));
+      r.setSize(44, 21).setInteractive({ useHandCursor: true });
+      keep(r);
+      r.on('pointerup', () => {
+        audio.tap();
+        close();
+        openNameEntry(scene, {
+          title: 'NAME THIS GAME',
+          initial: s.custom ? s.name : '',
+          onDone: (n) => { renameSlot(i, n); scene.game.events.emit('slotname'); openSaves(scene, onSwitch, onBack); },
+          onCancel: () => openSaves(scene, onSwitch, onBack),
+        });
+      });
+    }
   }
 
-  const copyBtn = button(W / 2 - 54, 178, 160, 22, 'SAVE A COPY', 0x6a3fb0, 0xa57be8, 0x44287a);
+  const copyBtn = button(W / 2 - 54, 182, 160, 22, 'SAVE A COPY', 0x6a3fb0, 0xa57be8, 0x44287a);
   copyBtn.on('pointerup', () => {
     audio.tap();
     const slot = copyToFreeSlot();
@@ -128,13 +150,13 @@ function openSaves(scene: Phaser.Scene, onSwitch: () => void, onBack: () => void
       openSaves(scene, onSwitch, onBack);
     }
   });
-  button(W / 2 + 96, 178, 66, 22, 'BACK', 0x2b9a5a, 0x5fd18d, 0x186a3a).on('pointerup', () => {
+  button(W / 2 + 96, 182, 66, 22, 'BACK', 0x2b9a5a, 0x5fd18d, 0x186a3a).on('pointerup', () => {
     audio.tap();
     close();
     onBack();
   });
 
-  button(W / 2, 204, 200, 22, 'START OVER', 0xb02a2a, 0xe86a6a, 0x701818).on('pointerup', () => {
+  button(W / 2, 207, 200, 22, 'START OVER', 0xb02a2a, 0xe86a6a, 0x701818).on('pointerup', () => {
     audio.tap();
     close();
     openMathGate(scene, {
