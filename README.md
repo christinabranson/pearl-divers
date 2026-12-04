@@ -137,7 +137,7 @@ Parents can turn on **Calm mode** (Parents menu) to keep the shark and kraken aw
 
 ## Grown-ups gate
 
-The File and Parents menus now open only after solving a basic multiplication problem (both numbers under 10, like 7 X 8) on a
+The Parents menu now opens only after solving a basic multiplication problem (both numbers under 10, like 7 X 8) on a
 keypad (`src/gate.ts`). Starting over asks for a second, fresh problem. Three wrong answers lock it for a minute.
 
 ## Shop, paint and outfits
@@ -150,7 +150,9 @@ Everything is paid for by tapping pearls one at a time, like decor always was.
 
 ## Menu bar and difficulty
 
-A classic-Mac style bar runs along the top of every screen. **File** holds the save slots, a copy of the
-current game and Start Over; **Parents** holds the voice, per-save puzzle difficulty (easier / auto / harder, one
-step either side of the automatic level) and Calm mode. Both sit behind the grown-ups math gate, which stays
-unlocked for 30 seconds once solved. The tank's bottom dock is now FEED, BOOK, SHOP, DIVE.
+A classic-Mac style bar runs along the top of every screen with **Parents**, **Sound** (on/off, not
+gated) and the name of the save being played. **Parents** is the one place a grown-up controls everything,
+behind the math gate (which stays unlocked for 30 seconds once solved): puzzle level (easier / auto /
+harder, one step either side of the automatic level), **dive length** (4, 6, 8 or 10 puzzles; a pearl for
+every two; default 6), Calm mode, the voice, and **Saves** (switch, rename, copy, start over). Level and
+dive length are per save. The tank's bottom dock is DIVE, BOOK, SHOP, FEED, PEARLS.

@@ -1,11 +1,11 @@
-// A classic-Mac style menu bar along the top of every screen: FILE (saves) and
-// PARENTS (voice, difficulty, calm mode). The bar is always visible, but both
-// menus sit behind the grown-ups math gate (which stays unlocked for 30 seconds).
+// A classic-Mac style menu bar along the top of every screen: PARENTS (every grown-up setting plus the
+// saves), SOUND and the name of the save being played. PARENTS sits behind the grown-ups math gate,
+// which stays unlocked for 30 seconds once solved.
 import Phaser from 'phaser';
 import { audio } from './audio';
 import { W } from './data';
 import { menusUnlocked, openMathGate } from './gate';
-import { openFileMenu, openParentMenu } from './parent';
+import { openParentMenu } from './parent';
 import { activeSlotName } from './save';
 import { NAVY, pixelText } from './ui';
 
@@ -23,11 +23,12 @@ export function menuBar(scene: Phaser.Scene, onReset: () => void, onMute?: () =>
   g.fillStyle(0x9a9a9a, 1).fillRect(0, MENU_H - 2, W, 1);
   g.fillStyle(NAVY, 1).fillRect(0, MENU_H - 1, W, 1);
 
-  const open = (which: 'file' | 'parents'): void => {
+  // one menu for everything a grown-up controls (settings and saves), behind the math gate
+  const open = (): void => {
     audio.tap();
-    const go = (): void => (which === 'file' ? openFileMenu(scene, onReset) : openParentMenu(scene, onReset));
+    const go = (): void => openParentMenu(scene, onReset);
     if (menusUnlocked()) go();
-    else openMathGate(scene, { title: 'GROWN-UPS ONLY', blurb: 'SOLVE TO OPEN THE MENUS', onPass: go });
+    else openMathGate(scene, { title: 'GROWN-UPS ONLY', blurb: 'SOLVE TO OPEN THE MENU', onPass: go });
   };
 
   // a clickable label that highlights (black on white) while pressed, like a real menu title
@@ -59,8 +60,7 @@ export function menuBar(scene: Phaser.Scene, onReset: () => void, onMute?: () =>
   };
 
   let x = 0;
-  x += item(x, () => 'FILE', () => INK, () => open('file')).width;
-  x += item(x, () => 'PARENTS', () => INK, () => open('parents')).width;
+  x += item(x, () => 'PARENTS', () => INK, open).width;
   // SOUND: a plain on/off toggle (not gated); reserve room for the longer label so nothing shifts
   const sound = item(x, () => (audio.muted ? 'SOUND OFF' : 'SOUND ON'), () => (audio.muted ? 0xb23a3a : INK), () => {
     audio.setMuted(!audio.muted);

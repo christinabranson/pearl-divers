@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { makeRound, makeFreshRound, roundSig, midDiveShift, planDive, adaptLevel, effectiveLevel, ALL_KINDS, FAMILIES, type Level } from '../src/rounds';
+import { makeRound, makeFreshRound, roundSig, midDiveShift, planDive, cleanDiveLength, DIVE_LENGTHS, adaptLevel, effectiveLevel, ALL_KINDS, FAMILIES, type Level } from '../src/rounds';
 
 // seeded rng so failures are reproducible
 function rng(seed: number) {
@@ -22,7 +22,7 @@ describe('round generation', () => {
   it('plans a ten-round dive made of two balanced sets of five', () => {
     const seen = new Set<string>();
     for (let s = 0; s < 300; s++) {
-      const plan = planDive(rng(s));
+      const plan = planDive(rng(s), 10);
       expect(plan.length).toBe(10);
       for (const half of [plan.slice(0, 5), plan.slice(5)]) {
         expect(new Set(half).size).toBe(5);
@@ -239,5 +239,27 @@ describe('variety and in-dive adjusting', () => {
     expect(midDiveShift([0, 0, 0, 0, 0])).toBe(1);
     expect(midDiveShift([1, 0, 0, 0, 0])).toBe(0);
     expect(midDiveShift([2, 1, 1, 1, 0])).toBe(-1);
+  });
+});
+
+describe('dive length', () => {
+  it('plans exactly the chosen number of puzzles, never the same one twice running', () => {
+    for (const n of [4, 6, 8, 10]) for (let s = 0; s < 200; s++) {
+      const plan = planDive(rng(s), n);
+      expect(plan.length).toBe(n);
+      for (let i = 1; i < plan.length; i++) expect(plan[i]).not.toBe(plan[i - 1]);
+    }
+  });
+  it('only accepts supported lengths, falling back to the default', () => {
+    expect(cleanDiveLength(8)).toBe(8);
+    expect(cleanDiveLength('4')).toBe(4);
+    expect(cleanDiveLength(7)).toBe(6);
+    expect(cleanDiveLength(undefined)).toBe(6);
+    expect(DIVE_LENGTHS.every((n) => n % 2 === 0)).toBe(true);
+  });
+  it('mid-dive shift scales to a short first half', () => {
+    expect(midDiveShift([0, 0])).toBe(1);
+    expect(midDiveShift([1, 0])).toBe(0);
+    expect(midDiveShift([2, 2, 2])).toBe(-1);
   });
 });

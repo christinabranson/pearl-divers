@@ -1,5 +1,5 @@
 import { STARTER_FISH, FISH_NAMES, SPECIES, speciesById } from './data';
-import type { Difficulty, Level } from './rounds';
+import { DEFAULT_DIVE_LENGTH, cleanDiveLength, type Difficulty, type Level } from './rounds';
 
 export const MAX_NAME = 12;
 
@@ -9,6 +9,7 @@ export interface SaveData {
   fish: { id: string; name: string; outfit?: string }[];
   decor: { id: string; x: number; y: number }[];
   level: Level;
+  diveLength: number; // parents: puzzles per dive (4, 6, 8 or 10; per save)
   difficulty: Difficulty; // parents: nudge the puzzles easier or harder (per save)
   streak: number;
   struggle: number;
@@ -41,6 +42,7 @@ function fresh(): SaveData {
       { id: 'rock', x: 262, y: 194 },
     ],
     level: 1,
+    diveLength: DEFAULT_DIVE_LENGTH,
     difficulty: 'auto',
     streak: 0,
     struggle: 0,
@@ -73,6 +75,7 @@ function normalize(parsed: Partial<SaveData>): SaveData {
   const merged = { ...fresh(), ...parsed } as SaveData;
   // drop anything referring to species we no longer have
   merged.name = cleanName(merged.name);
+  merged.diveLength = cleanDiveLength(merged.diveLength);
   merged.pearls = Math.max(0, Math.floor(Number(merged.pearls) || 0)); // heal an old double-charge bug
   merged.fish = merged.fish.filter((f) => speciesById(f.id).id === f.id);
   // the book remembers every collectable species she has found or still owns

@@ -67,9 +67,11 @@ export interface NextNumberRound {
 export type Round = CompareRound | NextNumberRound | FindRound | CountRound | PatternRound | AddRound | FindColorRound | FindShapeRound | OddRound;
 
 /** Pacing knobs: a longer dive, but pearls (the big reward) stay at one per PEARL_EVERY puzzles. */
-export const ROUNDS_PER_DIVE = 10;
 export const PEARL_EVERY = 2;
-export const PEARLS_PER_DIVE = ROUNDS_PER_DIVE / PEARL_EVERY;
+/** Puzzles per dive that a grown-up can choose (always even, so every pair of puzzles earns a pearl). */
+export const DIVE_LENGTHS = [4, 6, 8, 10] as const;
+export const DEFAULT_DIVE_LENGTH = 6;
+export const cleanDiveLength = (n: unknown): number => (DIVE_LENGTHS as readonly number[]).includes(Number(n)) ? Number(n) : DEFAULT_DIVE_LENGTH;
 
 const pick = <T>(arr: readonly T[], rng: Rng): T => arr[Math.floor(rng() * arr.length)];
 const randInt = (lo: number, hi: number, rng: Rng) => lo + Math.floor(rng() * (hi - lo + 1));
@@ -108,12 +110,12 @@ export const FAMILIES: Record<string, RoundKind[]> = {
 };
 export const ALL_KINDS: RoundKind[] = Object.values(FAMILIES).flat();
 
-/** A dive is two sets of five (see planFive), with no puzzle repeated back to back across the join. */
-export function planDive(rng: Rng = Math.random): RoundKind[] {
+/** A dive is built from sets of five (see planFive), cut to `length`, with no puzzle repeated back to back. */
+export function planDive(rng: Rng = Math.random, length = 10): RoundKind[] {
   const first = planFive(rng);
   const second = planFive(rng);
   if (first[first.length - 1] === second[0]) [second[0], second[1]] = [second[1], second[0]];
-  return [...first, ...second];
+  return [...first, ...second].slice(0, length);
 }
 
 /** Five distinct rounds: one from each family, plus one more, in random order. */
@@ -272,12 +274,13 @@ export function makeFreshRound(kind: RoundKind, level: Level, recent: readonly s
 const kindTag = (k: RoundKind): string => (k === 'nextNumber' ? 'next' : k === 'oddOne' ? 'odd' : k);
 
 /**
- * Respond within a dive: after the first five puzzles, a flawless run nudges the second five up a
- * level, and a rough run (5+ misses) eases them down. Not saved; the whole dive still feeds adaptLevel.
+ * Respond within a dive: after the first half, a flawless run nudges the second half up a level,
+ * and a rough run (about a miss per puzzle or worse) eases it down. Not saved; the whole dive still
+ * feeds adaptLevel.
  */
 export function midDiveShift(firstHalfMisses: number[]): -1 | 0 | 1 {
   const total = firstHalfMisses.reduce((a, b) => a + b, 0);
-  return total === 0 ? 1 : total >= 5 ? -1 : 0;
+  return total === 0 ? 1 : total >= Math.max(3, firstHalfMisses.length) ? -1 : 0;
 }
 
 export interface Progress {

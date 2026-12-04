@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, COLOR_NAMES, OOPS, PRAISE, SHAPES, SPECIES, W, numWord } from '../data';
 import {
-  makeFreshRound, roundSig, midDiveShift, shiftLevel, planDive, adaptLevel, effectiveLevel, ROUNDS_PER_DIVE, PEARL_EVERY, PEARLS_PER_DIVE,
+  makeFreshRound, roundSig, midDiveShift, shiftLevel, planDive, adaptLevel, effectiveLevel, PEARL_EVERY,
   type Round, type FindRound, type CountRound, type PatternRound, type AddRound,
   type FindColorRound, type FindShapeRound, type OddRound, type CompareRound, type NextNumberRound,
 } from '../rounds';
@@ -36,6 +36,7 @@ const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 export class DiveScene extends Phaser.Scene {
   private plan: string[] = [];
   private idx = 0;
+  private len = 6; // puzzles in this dive (a parent setting)
   private round?: Round;
   private misses = 0;
   private missesLog: number[] = [];
@@ -64,10 +65,11 @@ export class DiveScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.plan = planDive();
+    this.plan = planDive(Math.random, state.diveLength);
     // debug/test hook: force a specific round order (window.__pearlPlan = ['findColor', ...])
     const forced = (window as unknown as { __pearlPlan?: string[] }).__pearlPlan;
     if (forced) this.plan = forced.slice();
+    this.len = this.plan.length;
     this.idx = 0;
     // debug/test hook: window.__pearlEvent = 'shark' | 'kraken' | 'boat' | 'surprise' forces one at the first breather
     const forcedEvent = (window as unknown as { __pearlEvent?: EventKind }).__pearlEvent;
@@ -104,8 +106,9 @@ export class DiveScene extends Phaser.Scene {
     // HUD
     this.counter = new PearlCounter(this, 36, 26);
     this.counter.container.setDepth(40);
-    for (let i = 0; i < PEARLS_PER_DIVE; i++) {
-      this.progress.push(this.add.image(W - 98 + i * 18, 26, 'pearl').setScale(1.4).setAlpha(0.3).setDepth(40));
+    const slots = Math.ceil(this.len / PEARL_EVERY);
+    for (let i = 0; i < slots; i++) {
+      this.progress.push(this.add.image(W - 26 - (slots - 1) * 18 + i * 18, 26, 'pearl').setScale(1.4).setAlpha(0.3).setDepth(40));
     }
     homeButton(this, () => goto(this, 'Tank')).setDepth(40);
     menuBar(this, () => goto(this, 'Tank'), () => {
@@ -124,7 +127,7 @@ export class DiveScene extends Phaser.Scene {
     this.misses = 0;
     const kind = this.plan[this.idx];
     // the second half of a dive responds to how the first half went (see midDiveShift)
-    const shift = this.idx >= ROUNDS_PER_DIVE / 2 ? midDiveShift(this.missesLog.slice(0, ROUNDS_PER_DIVE / 2)) : 0;
+    const shift = this.idx >= this.len / 2 ? midDiveShift(this.missesLog.slice(0, this.len / 2)) : 0;
     const level = shiftLevel(effectiveLevel(state.level, state.difficulty), shift);
     const round = makeFreshRound(kind as Round['kind'], level, recentRounds);
     recentRounds.push(roundSig(round));
@@ -170,7 +173,7 @@ export class DiveScene extends Phaser.Scene {
   private nextRound(): void {
     this.missesLog.push(this.misses);
     this.idx++;
-    if (this.idx >= ROUNDS_PER_DIVE) this.finishDive();
+    if (this.idx >= this.len) this.finishDive();
     else this.interlude(() => this.startRound());
   }
 
@@ -180,7 +183,7 @@ export class DiveScene extends Phaser.Scene {
    */
   private interlude(done: () => void): void {
     this.clearRound();
-    const halfway = this.idx === ROUNDS_PER_DIVE / 2;
+    const halfway = this.idx === this.len / 2;
     const ev = this.eventPlan && this.eventPlan.at === this.idx ? this.eventPlan : null;
     let dur = halfway ? 4200 : 2800;
     this.tweens.add({ targets: this.card, alpha: 0, duration: 250 });

@@ -5,74 +5,89 @@ import Phaser from 'phaser';
 import { audio } from './audio';
 import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, renameSlot, resetGame, save, slotSummaries, state, switchSlot } from './save';
 import { openNameEntry } from './keyboard';
-import { DIFFICULTIES } from './rounds';
+import { DIFFICULTIES, DIVE_LENGTHS } from './rounds';
 import { TOTAL_SPECIES } from './collection';
 import { W } from './data';
 import { openMathGate } from './gate';
 import { overlay, panel, pixelText } from './ui';
 
-export function openParentMenu(scene: Phaser.Scene, _onReset: () => void): void {
+export function openParentMenu(scene: Phaser.Scene, onReset: () => void): void {
   const { keep, close, button } = overlay(scene);
   const dim = keep(scene.add.rectangle(W / 2, 120, W, 240, 0x07182c, 0.94).setDepth(200));
   dim.setInteractive();
-  keep(panel(scene, 240, 196, 0x1b3a6a, 0x3a64a0, 0x10264a).setPosition(W / 2, 120).setDepth(201));
-  keep(pixelText(scene, 'PARENTS', W / 2, 36, 3, 0xffe14a)).setDepth(202);
+  keep(panel(scene, 290, 216, 0x1b3a6a, 0x3a64a0, 0x10264a).setPosition(W / 2, 120).setDepth(201));
+  keep(pixelText(scene, 'PARENTS', W / 2, 29, 3, 0xffe14a)).setDepth(202);
 
-  button(W / 2, 64, 200, 22, 'NEXT VOICE', 0x2b6cb0, 0x63a4e8, 0x174a82).on('pointerup', () => {
-    audio.tap();
-    audio.nextVoice();
-  });
+  // every setting is one row: what it is and what it does on the left, a button with its value on the right
+  const left = W / 2 - 130;
+  const vx = W / 2 + 86;
+  const row = (y: number, name: string, blurb: () => string, value: () => string, fill: () => [number, number, number], onTap: () => void | 'closed'): void => {
+    const nameT = keep(pixelText(scene, name, 0, y - 5, 1, 0xffffff, null)).setDepth(202);
+    nameT.x = left + nameT.width / 2;
+    let blurbT = keep(pixelText(scene, '', 0, y + 6, 1, 0xbfe0ff, null)).setDepth(202);
+    const btn = button(vx, y, 84, 22, '', 0x6a3fb0, 0xa57be8, 0x44287a);
+    const draw = (): void => {
+      blurbT.destroy();
+      blurbT = keep(pixelText(scene, blurb(), 0, y + 6, 1, 0xbfe0ff, null)).setDepth(202);
+      blurbT.x = left + blurbT.width / 2;
+      btn.removeAll(true);
+      btn.add(panel(scene, 84, 22, ...fill()));
+      btn.add(pixelText(scene, value(), 0, 0, 2, 0xffffff));
+    };
+    draw();
+    btn.on('pointerup', () => {
+      audio.tap();
+      if (onTap() !== 'closed') draw();
+    });
+  };
+  const purple: [number, number, number] = [0x6a3fb0, 0xa57be8, 0x44287a];
+  const blue: [number, number, number] = [0x2b6cb0, 0x63a4e8, 0x174a82];
+  const green: [number, number, number] = [0x2b9a5a, 0x5fd18d, 0x186a3a];
 
-  // puzzle difficulty, per save: nudges the automatic level one step either way
+  // puzzle level, per save: nudges the automatic level one step either way
   const diffBlurb: Record<string, string> = {
     easier: 'ONE STEP EASIER THAN AUTO',
     auto: 'ADJUSTS AS SHE LEARNS',
     harder: 'ONE STEP HARDER THAN AUTO',
   };
-  const diff = button(W / 2, 91, 200, 22, '', 0x6a3fb0, 0xa57be8, 0x44287a);
-  const note = keep(scene.add.container(W / 2, 108).setDepth(202));
-  const drawDiff = (): void => {
-    diff.removeAll(true);
-    diff.add(panel(scene, 200, 22, 0x6a3fb0, 0xa57be8, 0x44287a));
-    diff.add(pixelText(scene, `PUZZLES ${state.difficulty.toUpperCase()}`, 0, 0, 2, 0xffffff));
-    note.removeAll(true);
-    note.add(pixelText(scene, diffBlurb[state.difficulty], 0, 0, 1, 0xbfe0ff));
-  };
-  drawDiff();
-  diff.on('pointerup', () => {
-    audio.tap();
+  row(56, 'PUZZLE LEVEL', () => diffBlurb[state.difficulty], () => state.difficulty.toUpperCase(), () => purple, () => {
     state.difficulty = DIFFICULTIES[(DIFFICULTIES.indexOf(state.difficulty) + 1) % DIFFICULTIES.length];
     save();
-    drawDiff();
   });
+
+  // how many puzzles in a dive (a pearl for every two)
+  row(
+    84, 'DIVE LENGTH',
+    () => `${state.diveLength} PUZZLES, ${state.diveLength / 2} PEARLS`,
+    () => String(state.diveLength),
+    () => purple,
+    () => {
+      const i = DIVE_LENGTHS.indexOf(state.diveLength as (typeof DIVE_LENGTHS)[number]);
+      state.diveLength = DIVE_LENGTHS[(i + 1) % DIVE_LENGTHS.length];
+      save();
+    },
+  );
 
   // calm mode: no big sea creatures (shark, kraken) in the random events
-  const calmFill = (): [number, number, number] => (state.calm ? [0x2b9a5a, 0x5fd18d, 0x186a3a] : [0x6a4a8a, 0x9a7ac0, 0x42285a]);
-  const calm = button(W / 2, 134, 200, 22, '', ...calmFill());
-  const calmLabel = (): void => {
-    calm.removeAll(true);
-    calm.add(panel(scene, 200, 22, ...calmFill()));
-    calm.add(pixelText(scene, state.calm ? 'CALM MODE ON' : 'CALM MODE OFF', 0, 0, 2, 0xffffff));
-  };
-  calmLabel();
-  calm.on('pointerup', () => {
-    audio.tap();
+  row(112, 'CALM MODE', () => 'NO BIG SHARKS OR KRAKENS', () => (state.calm ? 'ON' : 'OFF'), () => (state.calm ? green : [0x6a4a8a, 0x9a7ac0, 0x42285a]), () => {
     state.calm = !state.calm;
     save();
-    calmLabel();
   });
-  keep(pixelText(scene, 'CALM = NO BIG SHARKS OR KRAKENS', W / 2, 151, 1, 0xbfe0ff)).setDepth(202);
-  keep(pixelText(scene, 'DIFFICULTY IS PER SAVE', W / 2, 168, 1, 0x8fb4ff)).setDepth(202);
 
-  button(W / 2, 192, 200, 22, 'CLOSE', 0x2b9a5a, 0x5fd18d, 0x186a3a).on('pointerup', () => {
+  row(140, 'VOICE', () => 'TRY THE NEXT VOICE', () => 'NEXT', () => blue, () => { audio.nextVoice(); });
+
+  // the save slots live one screen away; BACK from there returns here
+  row(168, 'SAVES', () => 'SWITCH, RENAME, COPY, ERASE', () => 'OPEN', () => blue, () => {
+    close();
+    openSaves(scene, onReset, () => openParentMenu(scene, onReset));
+    return 'closed';
+  });
+
+  keep(pixelText(scene, 'LEVEL AND LENGTH ARE PER SAVE', W / 2, 188, 1, 0x8fb4ff, null)).setDepth(202);
+  button(W / 2, 208, 200, 22, 'CLOSE', 0x2b9a5a, 0x5fd18d, 0x186a3a).on('pointerup', () => {
     audio.tap();
     close();
   });
-}
-
-/** FILE menu: the save slots, a copy of the current game, or starting this one over. */
-export function openFileMenu(scene: Phaser.Scene, onReset: () => void): void {
-  openSaves(scene, onReset, () => undefined);
 }
 
 /** Four save slots: tap one to play it (an empty slot starts a new game), or copy the current game. */
