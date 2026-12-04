@@ -5,7 +5,7 @@ import { tankScreens } from '../collection';
 import { state, save } from '../save';
 import { menuBar } from '../menubar';
 import { decorKey, outfitPose, paintedKey, subKey } from '../shopart';
-import { PearlCounter, burst, fadeIn, fitScale, goto, homeButton, panel, pixelText, sparkle, tileBg } from '../ui';
+import { NAVY, PearlCounter, burst, fadeIn, fitScale, goto, homeButton, panel, pixelText, sparkle, tileBg } from '../ui';
 
 type Tab = 'decor' | 'toys' | 'paint' | 'outfits';
 
@@ -405,9 +405,39 @@ export class ShopScene extends Phaser.Scene {
       this.closeBuy();
     });
 
-    const item = keep(this.add.image(W / 2, 88, sale.tex).setScale(fitScale(this, sale.tex, 96, 64, 3.4, 1.4)).setDepth(101));
+    // the item and its price sit left of the receipt
+    const ix = (W - 112) / 2;
+    const item = keep(this.add.image(ix, 88, sale.tex).setScale(fitScale(this, sale.tex, 90, 64, 3.4, 1.4)).setDepth(101));
     this.tweens.add({ targets: item, y: 84, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    keep(pixelText(this, String(sale.price), W / 2, 36, 4, 0xffe14a)).setDepth(101);
+    keep(pixelText(this, String(sale.price), ix, 36, 4, 0xffe14a)).setDepth(101);
+
+    // RECEIPT: what she has, what this costs, what is left (subtraction, with real pearls)
+    const have = state.pearls;
+    const left = have - sale.price;
+    const rw = 100;
+    const rx = W - rw / 2 - 6; // panel centre
+    keep(panel(this, rw, 114, 0x14507a, 0x3a86b8, 0x0b3050).setPosition(rx, 82).setDepth(101));
+    const L = (text: string, x: number, y: number, scale: number, color: number, shadow: number | null = null): void => {
+      const t = pixelText(this, text, 0, y, scale, color, shadow).setDepth(102);
+      t.x = x + t.width / 2;
+      keep(t);
+    };
+    const R = (text: string, x: number, y: number, scale: number, color: number): void => {
+      const t = pixelText(this, text, 0, y, scale, color, NAVY).setDepth(102);
+      t.x = x - t.width / 2;
+      keep(t);
+    };
+    const lx = rx - rw / 2 + 8;
+    const rr = rx + rw / 2 - 8;
+    const row = (label: string, y: number, value: string, color: number): void => {
+      L(label, lx, y - 6, 1, 0xbfe3ff);
+      keep(this.add.image(lx + 5, y + 7, 'pearl').setScale(1.2).setDepth(102));
+      R(value, rr, y + 7, 2, color);
+    };
+    row('YOU HAVE', 40, String(have), 0xffffff);
+    row('THIS COSTS', 72, `-${sale.price}`, 0xffb08a);
+    keep(this.add.rectangle(rx, 91, rw - 16, 1, 0x8fc4ee, 0.8).setDepth(102));
+    row('YOU WILL HAVE', 109, String(left), 0x7dffa0);
 
     let paid = 0;
     let landed = 0;
@@ -432,10 +462,10 @@ export class ShopScene extends Phaser.Scene {
         pearl.disableInteractive();
         this.tweens.killTweensOf(pearl);
         this.tweens.add({
-          targets: pearl, x: W / 2, y: 96, scale: 1, alpha: 0.2, duration: 380, ease: 'Quad.inOut',
+          targets: pearl, x: ix, y: 96, scale: 1, alpha: 0.2, duration: 380, ease: 'Quad.inOut',
           onComplete: () => {
             if (myId !== this.buyId) return; // this purchase screen was already closed
-            burst(this, W / 2, 90, 4);
+            burst(this, ix, 90, 4);
             // count pearls that have actually arrived; charge exactly once, when the last one lands
             landed++;
             if (landed === n) this.complete(sale, myId);
@@ -443,7 +473,7 @@ export class ShopScene extends Phaser.Scene {
         });
       });
     }
-    this.crabSays(`${sale.name}. That costs ${numWord(n)}. Tap each pearl to pay!`);
+    this.crabSays(`${sale.name}. That costs ${numWord(n)}. You have ${numWord(have)}. You will have ${numWord(left)} left. Tap each pearl to pay!`);
   }
 
   private complete(sale: Sale, myId: number): void {
@@ -459,7 +489,7 @@ export class ShopScene extends Phaser.Scene {
     this.counter.setValue(state.pearls);
     audio.fanfare();
     sparkle(this, W / 2, 88, 14);
-    this.crabSays(sale.speech);
+    this.crabSays(`${sale.speech} Now you have ${numWord(state.pearls)} ${state.pearls === 1 ? 'pearl' : 'pearls'}.`);
     this.time.delayedCall(1700, () => {
       if (myId === this.buyId) this.closeBuy();
     });

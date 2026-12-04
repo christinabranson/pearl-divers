@@ -45,7 +45,7 @@ iPad/Mac, Natural voices in Edge) makes the biggest difference.
    copy" backs up the current game into a free slot) and a hold-to-erase "start
    over" that only erases the current slot (voice and sound are shared). The first six color
    fish from early versions still load but are not part of the book.
-4. **Shop** – spend pearls on decorations by *counting pearls* into the price.
+4. **Shop** – spend pearls by *counting pearls* into the price. The pay screen has a receipt (YOU HAVE / THIS COSTS / YOU WILL HAVE) so buying is a small subtraction, and the crab says the numbers out loud.
 
 Difficulty adapts quietly (levels 1-3) from how many misses a dive had: a near-flawless dive
 (about one miss in ten puzzles or fewer) moves her up straight away, a clean one counts as half a step,
