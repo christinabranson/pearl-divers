@@ -45,12 +45,24 @@ iPad/Mac, Natural voices in Edge) makes the biggest difference.
    copy" backs up the current game into a free slot) and a hold-to-erase "start
    over" that only erases the current slot (voice and sound are shared). The first six color
    fish from early versions still load but are not part of the book.
-4. **Shop** – spend pearls on decorations by *counting pearls* into the price.
+4. **Shop** – spend pearls by *counting pearls* into the price. The pay screen has a receipt (YOU HAVE / THIS COSTS / YOU WILL HAVE) so buying is a small subtraction, and the crab says the numbers out loud.
 
-Difficulty adapts quietly (levels 1-3) from how many misses a dive had; see
+Difficulty adapts quietly (levels 1-3) from how many misses a dive had: a near-flawless dive
+(about one miss in ten puzzles or fewer) moves her up straight away, a clean one counts as half a step,
+and two rough dives in a row move her down. Within a dive, a flawless first five makes the second five
+one level harder (and five-plus misses makes them easier). The same puzzle is not re-drawn if it was one
+of her last two of that kind. See
 `src/rounds.ts` (`levelCfg`, `adaptLevel`). Level 1 uses 3 colors/shapes and
 "odd one" differs by color only; level 2 adds shapes; level 3 uses 6 colors and
 6 shapes and mixes both.
+
+Two more number puzzles live in the math family. **Which has more?** (`compare`) shows two
+bubbles of fish and she pops the bigger group; level 1 asks "more" with groups up to 5, level 2
+adds "fewer" (up to 7), level 3 goes to 10 with groups that can differ by just one. After a miss
+the fish in both bubbles are counted out loud. **What comes next?** (`nextNumber`) hides one
+number in a run: level 1 is `2 3 ?`, level 2 has four numbers and sometimes a gap in the middle,
+level 3 has five (sometimes counting down) with the gap anywhere but first. Equal groups are not
+asked yet, since "pop the one that is the same" needs a different interaction.
 
 To test a specific round order, set `window.__pearlPlan = ['oddOne', ...]` before
 starting the Dive scene.
@@ -108,3 +120,39 @@ Knobs live in `src/rounds.ts`: `ROUNDS_PER_DIVE`, `PEARL_EVERY`. Interlude lengt
 Drag a decoration to the left or right edge of the screen and the tank scrolls along with it; let go and
 it settles on the screen it was dropped in. New purchases land on whichever screen has the fewest
 decorations (not always the last one), and the tank opens on that screen after you buy.
+
+## Random sea events
+
+Rare surprises make a dive feel alive. A dive has a 25% chance of one event, never more than one,
+and it plays in a breather between puzzles (not the first, the halfway one, or the last):
+
+- **Shark**: a big shark cruises past, small fish scatter, tap it and it grins.
+- **Kraken**: rises from the right, sweeps its tentacles across, sinks away.
+- **Fishing boat**: drops a line; fish steer clear of the hook; nobody is ever caught.
+- **Surprise from above**: something plops to the floor and every fish flees with a shocked thought bubble.
+
+Parents can turn on **Calm mode** (Parents menu) to keep the shark and kraken away. Events are planned in
+`src/eventplan.ts` and drawn in `src/events.ts` / `src/eventart.ts`. For testing, set
+`window.__pearlEvent = 'shark' | 'kraken' | 'boat' | 'surprise'` before starting a dive.
+
+## Grown-ups gate
+
+The Parents menu now opens only after solving a basic multiplication problem (both numbers under 10, like 7 X 8) on a
+keypad (`src/gate.ts`). Starting over asks for a second, fresh problem. Three wrong answers lock it for a minute.
+
+## Shop, paint and outfits
+
+The shop has four tabs. **Decor** (now right-sized: small things stay small, the castle, ship, arch and
+lighthouse are tall), **Toys** (ball the fish nudge around, bubble machine, magic chest that opens when a
+fish swims by, floating ducky and toy boat), **Paint** (8 colors, bought once for 3 pearls, then free to apply
+to the sub or to every decoration of a kind) and **Outfits** (flower, bow, party hat, shades, crown, worn per fish).
+Everything is paid for by tapping pearls one at a time, like decor always was.
+
+## Menu bar and difficulty
+
+A classic-Mac style bar runs along the top of every screen with **Parents**, **Sound** (on/off, not
+gated) and the name of the save being played. **Parents** is the one place a grown-up controls everything,
+behind the math gate (which stays unlocked for 30 seconds once solved): puzzle level (easier / auto /
+harder, one step either side of the automatic level), **dive length** (4, 6, 8 or 10 puzzles; a pearl for
+every two; default 6), Calm mode, the voice, and **Saves** (switch, rename, copy, start over). Level and
+dive length are per save. The tank's bottom dock is DIVE, BOOK, SHOP, FEED, PEARLS.

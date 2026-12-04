@@ -93,7 +93,7 @@ export const ALL_SPECIES: Species[] = [...SPECIES, ...LEGACY_SPECIES];
 
 export const STARTER_FISH = ['clownfish', 'bluetang'];
 export const MAX_FISH = 40;
-export const MAX_DECOR = 16;
+export const MAX_DECOR = 24;
 
 export const speciesById = (id: string): Species =>
   ALL_SPECIES.find((s) => s.id === id) ?? SPECIES[0];
@@ -108,20 +108,60 @@ export interface DecorDef {
   name: string;
   price: number;
   tex: string;
+  cat: 'decor' | 'toy';
+  scale: number; // size in the tank: small things stay small, big things are taller than the fish
+  surface?: boolean; // floats at the top of the tank
+  page?: number; // which shelf page in the shop
 }
 
+const dd = (id: string, name: string, price: number, tex: string, scale: number, page = 0, cat: 'decor' | 'toy' = 'decor', surface = false): DecorDef =>
+  ({ id, name, price, tex, scale, page, cat, surface });
+
 export const DECOR: DecorDef[] = [
-  { id: 'rock', name: 'smooth rock', price: 1, tex: 'rock' },
-  { id: 'seaweed', name: 'seaweed', price: 2, tex: 'weed_0' },
-  { id: 'starfish', name: 'starfish', price: 3, tex: 'star' },
-  { id: 'shell', name: 'spiral shell', price: 3, tex: 'shell' },
-  { id: 'coral', name: 'branch coral', price: 5, tex: 'coral' },
-  { id: 'anemone', name: 'anemone', price: 6, tex: 'anemone' },
-  { id: 'chest', name: 'treasure chest', price: 8, tex: 'chest' },
-  { id: 'arch', name: 'coral arch', price: 12, tex: 'arch' },
-  { id: 'ship', name: 'sunken ship', price: 15, tex: 'ship' },
-  { id: 'castle', name: 'stone castle', price: 20, tex: 'castle' },
+  dd('rock', 'smooth rock', 1, 'rock', 1),
+  dd('seaweed', 'seaweed', 2, 'weed_0', 1),
+  dd('starfish', 'starfish', 3, 'star', 1),
+  dd('shell', 'spiral shell', 3, 'shell', 1),
+  dd('coral', 'branch coral', 5, 'coral', 1),
+  dd('anemone', 'anemone', 6, 'anemone', 1),
+  dd('chest', 'treasure chest', 8, 'chest', 1),
+  dd('arch', 'coral arch', 12, 'arch', 1.5),
+  dd('ship', 'sunken ship', 15, 'ship', 1.5),
+  dd('castle', 'stone castle', 20, 'castle', 1.5),
+  dd('kelp', 'tall kelp', 4, 'd_kelp', 1.5, 1),
+  dd('anchor', 'anchor', 7, 'd_anchor', 1.5, 1),
+  dd('lamp', 'sea lamp', 9, 'd_lamp', 1.5, 1),
+  dd('clam', 'giant clam', 10, 'd_clam', 1.5, 1),
+  dd('lighthouse', 'lighthouse', 18, 'd_lighthouse', 1.5, 1),
+  dd('ball', 'beach ball', 4, 't_ball', 1.2, 0, 'toy'),
+  dd('duck', 'rubber ducky', 5, 't_duck', 1.4, 0, 'toy', true),
+  dd('toyboat', 'toy boat', 6, 't_boat', 1.4, 0, 'toy', true),
+  dd('bubbler', 'bubble machine', 10, 't_bubbler', 1.5, 0, 'toy'),
+  dd('magicchest', 'magic chest', 12, 't_magicchest', 1.5, 0, 'toy'),
 ];
+
+export interface PaintDef { id: string; name: string; hex: string; price: number }
+export const PAINTS: PaintDef[] = [
+  { id: 'yellow', name: 'yellow', hex: '#ffc534', price: 3 },
+  { id: 'red', name: 'red', hex: '#e5484d', price: 3 },
+  { id: 'orange', name: 'orange', hex: '#ff8f3a', price: 3 },
+  { id: 'pink', name: 'pink', hex: '#ff7ab8', price: 3 },
+  { id: 'purple', name: 'purple', hex: '#a57be8', price: 3 },
+  { id: 'blue', name: 'blue', hex: '#3a7bd5', price: 3 },
+  { id: 'teal', name: 'teal', hex: '#2fc4b8', price: 3 },
+  { id: 'green', name: 'green', hex: '#4cc26a', price: 3 },
+];
+export const paintById = (id: string): PaintDef | undefined => PAINTS.find((p) => p.id === id);
+
+export interface OutfitDef { id: string; name: string; price: number; tex: string }
+export const OUTFITS: OutfitDef[] = [
+  { id: 'flower', name: 'flower', price: 3, tex: 'o_flower' },
+  { id: 'bow', name: 'bow', price: 4, tex: 'o_bow' },
+  { id: 'partyhat', name: 'party hat', price: 5, tex: 'o_partyhat' },
+  { id: 'shades', name: 'shades', price: 6, tex: 'o_shades' },
+  { id: 'crown', name: 'crown', price: 8, tex: 'o_crown' },
+];
+export const outfitById = (id: string): OutfitDef | undefined => OUTFITS.find((o) => o.id === id);
 
 export const decorById = (id: string): DecorDef =>
   DECOR.find((d) => d.id === id) ?? DECOR[0];

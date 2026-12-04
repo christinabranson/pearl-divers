@@ -1,12 +1,16 @@
 import Phaser from 'phaser';
 import { COLORS, COLOR_NAMES, OOPS, PRAISE, SHAPES, SPECIES, W, numWord } from '../data';
 import {
-  makeRound, planDive, adaptLevel, ROUNDS_PER_DIVE, PEARL_EVERY, PEARLS_PER_DIVE,
+  makeFreshRound, roundSig, midDiveShift, shiftLevel, planDive, adaptLevel, effectiveLevel, PEARL_EVERY,
   type Round, type FindRound, type CountRound, type PatternRound, type AddRound,
-  type FindColorRound, type FindShapeRound, type OddRound,
+  type FindColorRound, type FindShapeRound, type OddRound, type CompareRound, type NextNumberRound,
 } from '../rounds';
 import { audio } from '../audio';
+import { planEvent, type EventKind, type EventPlan } from '../eventplan';
+import { playEvent } from '../events';
 import { state, save } from '../save';
+import { menuBar } from '../menubar';
+import { subKey } from '../shopart';
 import {
   PearlCounter, ambientBubbles, burst, fadeIn, fitScale, goto, homeButton, iconButton, panel, pixelText, sparkle, tileBg,
 } from '../ui';
@@ -24,12 +28,15 @@ interface Bub {
   value: string;
 }
 
-const CARD_Y = 52;
+const CARD_Y = 66;
+const recentRounds: string[] = []; // fingerprints of the last puzzles, so the same one doesn't keep coming back
+let lastEvent: EventKind | null = null; // so the same event doesn't come two dives in a row
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
 export class DiveScene extends Phaser.Scene {
   private plan: string[] = [];
   private idx = 0;
+  private len = 6; // puzzles in this dive (a parent setting)
   private round?: Round;
   private misses = 0;
   private missesLog: number[] = [];
@@ -38,6 +45,7 @@ export class DiveScene extends Phaser.Scene {
   private promptLayer!: Phaser.GameObjects.Container;
   private counter!: PearlCounter;
   private card!: Phaser.GameObjects.Graphics;
+  private sayDim: () => void = () => {};
   private progress: Phaser.GameObjects.Image[] = [];
   private sub!: Phaser.GameObjects.Image;
   private hintTween?: Phaser.Tweens.Tween;
@@ -48,18 +56,24 @@ export class DiveScene extends Phaser.Scene {
   private qMark?: Phaser.GameObjects.Container;
   private qSlot?: { x: number; y: number };
   private fishIcons: Phaser.GameObjects.Image[] = [];
+  private groupFish: Phaser.GameObjects.Image[][] = []; // compare round: the fish in each bubble
   private counting = false;
+  private eventPlan: EventPlan | null = null; // at most one rare sea event per dive
 
   constructor() {
     super('Dive');
   }
 
   create(): void {
-    this.plan = planDive();
+    this.plan = planDive(Math.random, state.diveLength);
     // debug/test hook: force a specific round order (window.__pearlPlan = ['findColor', ...])
     const forced = (window as unknown as { __pearlPlan?: string[] }).__pearlPlan;
     if (forced) this.plan = forced.slice();
+    this.len = this.plan.length;
     this.idx = 0;
+    // debug/test hook: window.__pearlEvent = 'shark' | 'kraken' | 'boat' | 'surprise' forces one at the first breather
+    const forcedEvent = (window as unknown as { __pearlEvent?: EventKind }).__pearlEvent;
+    this.eventPlan = forcedEvent ? { at: 1, kind: forcedEvent } : planEvent(state.calm, lastEvent);
     this.missesLog = [];
     this.bubbles = [];
     this.progress = [];
@@ -69,7 +83,7 @@ export class DiveScene extends Phaser.Scene {
     ambientBubbles(this, 1);
     tileBg(this, 'bg_sand', 222, 5);
 
-    this.sub = this.add.image(40, 190, 'sub').setScale(1.15).setDepth(8);
+    this.sub = this.add.image(40, 190, subKey(this)).setScale(1.15).setDepth(8);
     this.tweens.add({ targets: this.sub, y: 184, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
 
     // prompt card + speaker (replays the spoken instruction)
@@ -77,15 +91,30 @@ export class DiveScene extends Phaser.Scene {
     card.setPosition(W / 2, CARD_Y).setDepth(20);
     this.card = card;
     this.promptLayer = this.add.container(0, 0).setDepth(22);
-    iconButton(this, Math.min(W - 22, W / 2 + 218), 30, 24, 18, 'ico_snd_on', () => audio.speak(this.speakText), { fill: 0x2b6cb0 }).setDepth(30);
+    // "say it again" (a speech bubble, not a speaker, so it isn't mistaken for mute); dimmed while muted
+    const say = iconButton(this, Math.min(W - 22, W / 2 + 218), 46, 24, 18, 'ico_say', () => audio.speak(this.speakText), { fill: 0x2b6cb0 });
+    say.setDepth(30).setAlpha(audio.muted ? 0.4 : 1);
+    // a label so grown-ups know what the button does
+    const sayX = Math.min(W - 22, W / 2 + 218);
+    const sayLabel = this.add.container(0, 0).setDepth(30);
+    sayLabel.add([pixelText(this, 'SAY IT', sayX - 8, 62, 1, 0xbfe3ff), pixelText(this, 'AGAIN', sayX - 8, 71, 1, 0xbfe3ff)]);
+    sayLabel.setAlpha(audio.muted ? 0.4 : 1);
+    this.sayDim = (): void => { say.setAlpha(audio.muted ? 0.4 : 1); sayLabel.setAlpha(audio.muted ? 0.4 : 1); };
+
+
 
     // HUD
-    this.counter = new PearlCounter(this, 36, 12);
+    this.counter = new PearlCounter(this, 36, 26);
     this.counter.container.setDepth(40);
-    for (let i = 0; i < PEARLS_PER_DIVE; i++) {
-      this.progress.push(this.add.image(W - 98 + i * 18, 12, 'pearl').setScale(1.4).setAlpha(0.3).setDepth(40));
+    const slots = Math.ceil(this.len / PEARL_EVERY);
+    for (let i = 0; i < slots; i++) {
+      this.progress.push(this.add.image(W - 26 - (slots - 1) * 18 + i * 18, 26, 'pearl').setScale(1.4).setAlpha(0.3).setDepth(40));
     }
     homeButton(this, () => goto(this, 'Tank')).setDepth(40);
+    menuBar(this, () => goto(this, 'Tank'), () => {
+      this.sayDim();
+      if (!audio.muted) audio.speak(this.speakText);
+    });
 
     this.time.delayedCall(450, () => this.startRound());
   }
@@ -97,7 +126,12 @@ export class DiveScene extends Phaser.Scene {
     this.locked = false;
     this.misses = 0;
     const kind = this.plan[this.idx];
-    const round = makeRound(kind as Round['kind'], state.level);
+    // the second half of a dive responds to how the first half went (see midDiveShift)
+    const shift = this.idx >= this.len / 2 ? midDiveShift(this.missesLog.slice(0, this.len / 2)) : 0;
+    const level = shiftLevel(effectiveLevel(state.level, state.difficulty), shift);
+    const round = makeFreshRound(kind as Round['kind'], level, recentRounds);
+    recentRounds.push(roundSig(round));
+    if (recentRounds.length > 14) recentRounds.shift();
     this.round = round;
     switch (round.kind) {
       case 'findNumber':
@@ -109,6 +143,8 @@ export class DiveScene extends Phaser.Scene {
       case 'findColor': this.showFindColor(round); break;
       case 'findShape': this.showFindShape(round); break;
       case 'oddOne': this.showOdd(round); break;
+      case 'compare': this.showCompare(round); break;
+      case 'nextNumber': this.showNext(round); break;
     }
   }
 
@@ -121,6 +157,7 @@ export class DiveScene extends Phaser.Scene {
     this.hintArrow?.destroy();
     this.hintArrow = undefined;
     this.fishIcons = [];
+    this.groupFish = [];
     this.qMark = undefined;
     this.qSlot = undefined;
     this.counting = false;
@@ -136,7 +173,7 @@ export class DiveScene extends Phaser.Scene {
   private nextRound(): void {
     this.missesLog.push(this.misses);
     this.idx++;
-    if (this.idx >= ROUNDS_PER_DIVE) this.finishDive();
+    if (this.idx >= this.len) this.finishDive();
     else this.interlude(() => this.startRound());
   }
 
@@ -146,24 +183,35 @@ export class DiveScene extends Phaser.Scene {
    */
   private interlude(done: () => void): void {
     this.clearRound();
-    const halfway = this.idx === ROUNDS_PER_DIVE / 2;
-    const dur = halfway ? 4200 : 2800;
+    const halfway = this.idx === this.len / 2;
+    const ev = this.eventPlan && this.eventPlan.at === this.idx ? this.eventPlan : null;
+    let dur = halfway ? 4200 : 2800;
     this.tweens.add({ targets: this.card, alpha: 0, duration: 250 });
 
-    const sp = pick(SPECIES.filter((s) => s.swim !== 'sand'));
-    const key = `fish_${sp.id}`;
-    const y = 96 + Math.random() * 56;
-    const fish = this.add.image(W + 70, y, key).setFlipX(true).setDepth(9).setScale(fitScale(this, key, 80, 48, 2.4, 0.8));
-    this.tweens.add({ targets: fish, x: -90, duration: dur + 600, ease: 'Sine.inOut', onComplete: () => fish.destroy() });
-    this.tweens.add({ targets: fish, y: y - 8, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    if (ev) {
+      // the one rare event of this dive replaces the usual passing fish
+      this.eventPlan = null;
+      lastEvent = ev.kind;
+      const run = playEvent(this, ev.kind);
+      dur = run.ms;
+      this.time.delayedCall(600, () => audio.speak(run.intro));
+      this.time.delayedCall(dur - 1900, () => audio.speak(run.outro));
+    } else {
+      const sp = pick(SPECIES.filter((s) => s.swim !== 'sand'));
+      const key = `fish_${sp.id}`;
+      const y = 96 + Math.random() * 56;
+      const fish = this.add.image(W + 70, y, key).setFlipX(true).setDepth(9).setScale(fitScale(this, key, 80, 48, 2.4, 0.8));
+      this.tweens.add({ targets: fish, x: -90, duration: dur + 600, ease: 'Sine.inOut', onComplete: () => fish.destroy() });
+      this.tweens.add({ targets: fish, y: y - 8, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      const line = `${halfway ? 'Halfway there! ' : ''}Look, a ${sp.name}!`;
+      this.time.delayedCall(500, () => audio.speak(line));
+    }
 
     // the sub glides forward, then settles back to where the next puzzle expects it
     this.tweens.add({ targets: this.sub, x: W * 0.36, duration: 900, ease: 'Sine.inOut' });
     this.tweens.add({ targets: this.sub, x: 40, duration: 600, delay: dur - 700, ease: 'Sine.inOut' });
     if (halfway) sparkle(this, W / 2, 100, 10);
 
-    const line = `${halfway ? 'Halfway there! ' : ''}Look, a ${sp.name}!`;
-    this.time.delayedCall(500, () => audio.speak(line));
     this.time.delayedCall(dur, () => {
       this.tweens.add({ targets: this.card, alpha: 1, duration: 250 });
       done();
@@ -232,6 +280,7 @@ export class DiveScene extends Phaser.Scene {
     this.tweens.add({ targets: this.sub, angle: { from: -5, to: 5 }, duration: 80, yoyo: true, repeat: 2, onComplete: () => this.sub.setAngle(0) });
     if (this.misses >= 2) this.hint();
     if (this.round?.kind === 'add' && this.misses >= 1) this.countFish();
+    if (this.round?.kind === 'compare' && this.misses >= 1) this.countGroups();
   }
 
   private hint(): void {
@@ -544,6 +593,97 @@ export class DiveScene extends Phaser.Scene {
       }));
     });
     this.say(`${numWord(r.a)} fish plus ${numWord(r.b)} fish. How many fish in all?`);
+  }
+
+  /** Which has more (or fewer)? Two bubbles full of fish; pop the right one. */
+  private showCompare(r: CompareRound): void {
+    const word = r.ask === 'more' ? 'MORE' : 'FEWER';
+    this.promptLayer.add(pixelText(this, word, W / 2, CARD_Y, r.ask === 'more' ? 5 : 4, 0xffe14a));
+    const bs = 1.9; // bubble size
+    const xs = [W / 2 - 86, W / 2 + 86];
+    this.groupFish = [];
+    r.counts.forEach((n, side) => {
+      const cx = xs[side];
+      const cy = 148;
+      const c = this.add.container(cx, cy).setDepth(15);
+      c.add(this.add.image(0, 0, 'bubble').setScale(bs));
+      const cols = n <= 2 ? n : n <= 4 ? 2 : 3;
+      const rows = Math.ceil(n / cols);
+      const cw = 26;
+      const ch = 19;
+      const fish: Phaser.GameObjects.Image[] = [];
+      for (let i = 0; i < n; i++) {
+        const row = Math.floor(i / cols);
+        const inRow = row === rows - 1 ? n - row * cols : cols; // centre a short last row
+        const col = i - row * cols;
+        const img = this.add.image((col - (inRow - 1) / 2) * cw, (row - (rows - 1) / 2) * ch, 'fish_blue').setScale(0.72).setFlipX(true);
+        c.add(img);
+        fish.push(img);
+      }
+      this.groupFish.push(fish);
+      c.setSize(92, 92).setInteractive({ useHandCursor: true });
+      const b = this.addBub(c, cx, cy, 1, String(n), side === r.answer);
+      c.on('pointerdown', () => this.tapChoice(b, () => {
+        this.popBub(b);
+        const [more, less] = r.counts[0] > r.counts[1] ? r.counts : [r.counts[1], r.counts[0]];
+        this.solved(cx, cy, r.ask === 'more' ? `${numWord(more)} is more than ${numWord(less)}!` : `${numWord(less)} is fewer than ${numWord(more)}!`);
+      }));
+    });
+    this.say(r.ask === 'more' ? 'Which has more fish? Pop the bubble with more!' : 'Which has fewer fish? Pop the bubble with fewer!');
+  }
+
+  /** After a miss: count each group out loud, left then right. */
+  private countGroups(): void {
+    if (this.counting || this.locked) return;
+    this.counting = true;
+    let t = 0;
+    this.groupFish.forEach((fish) => {
+      fish.forEach((img, i) => {
+        this.time.delayedCall(t + i * 600, () => {
+          if (!img.active) return;
+          audio.tick(i);
+          audio.speak(numWord(i + 1));
+          this.tweens.add({ targets: img, y: img.y - 4, scale: 0.9, duration: 140, yoyo: true });
+        });
+      });
+      t += fish.length * 600 + 700;
+    });
+    this.time.delayedCall(t, () => (this.counting = false));
+  }
+
+  /** A run of numbers with one hidden: 1, 2, ?, 4. */
+  private showNext(r: NextNumberRound): void {
+    const slots = r.seq.length;
+    const gap = Math.min(54 + (W - 320) * 0.1, (W - 88) / slots);
+    const x0 = W / 2 - ((slots - 1) * gap) / 2;
+    r.seq.forEach((v, i) => {
+      const x = x0 + i * gap;
+      if (i === r.gap) {
+        this.qSlot = { x, y: CARD_Y };
+        const box = this.add.graphics();
+        box.lineStyle(2, 0xffffff, 0.9).strokeRect(x - 19, CARD_Y - 21, 38, 42);
+        this.promptLayer.add(box);
+        this.qMark = pixelText(this, '?', x, CARD_Y, 3, 0xffe14a);
+        this.promptLayer.add(this.qMark);
+        this.tweens.add({ targets: this.qMark, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
+      } else {
+        this.promptLayer.add(pixelText(this, String(v), x, CARD_Y, 4, 0xffffff));
+      }
+    });
+    this.addChoices(
+      r.choices, r.answer,
+      (v, x, y, s) => this.glyphBubble(x, y, String(v), s),
+      (b, x, y, v) => {
+        this.popBub(b);
+        this.qMark?.setVisible(false);
+        if (this.qSlot) this.promptLayer.add(pixelText(this, String(v), this.qSlot.x, CARD_Y, 4, 0x7dffa0));
+        this.solved(x, y, `${numWord(v)}!`);
+      },
+    );
+    const words = r.seq.map((v, i) => (i === r.gap ? 'blank' : numWord(v)));
+    this.say(r.gap === slots - 1
+      ? `${words.slice(0, -1).join('. ')}. What comes next?`
+      : `${words.join('. ')}. What number is missing?`);
   }
 
   /** Tap a fish to count them all out loud, one at a time. */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { makeRound, planDive, adaptLevel, ALL_KINDS, FAMILIES, type Level } from '../src/rounds';
+import { makeRound, makeFreshRound, roundSig, midDiveShift, planDive, cleanDiveLength, DIVE_LENGTHS, adaptLevel, effectiveLevel, ALL_KINDS, FAMILIES, type Level } from '../src/rounds';
 
 // seeded rng so failures are reproducible
 function rng(seed: number) {
@@ -9,12 +9,20 @@ function rng(seed: number) {
   };
 }
 const levels: Level[] = [1, 2, 3];
+function mulberry(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 describe('round generation', () => {
   it('plans a ten-round dive made of two balanced sets of five', () => {
     const seen = new Set<string>();
     for (let s = 0; s < 300; s++) {
-      const plan = planDive(rng(s));
+      const plan = planDive(rng(s), 10);
       expect(plan.length).toBe(10);
       for (const half of [plan.slice(0, 5), plan.slice(5)]) {
         expect(new Set(half).size).toBe(5);
@@ -97,7 +105,7 @@ describe('round generation', () => {
     for (const level of levels) for (let s = 0; s < 500; s++) {
       const r = makeRound('add', level, rng(s));
       if (r.kind !== 'add') throw new Error('kind');
-      const maxSum = level === 1 ? 3 : level === 2 ? 5 : 10;
+      const maxSum = level === 1 ? 4 : level === 2 ? 5 : 10;
       expect(r.a).toBeGreaterThanOrEqual(1);
       expect(r.b).toBeGreaterThanOrEqual(1);
       expect(r.answer).toBe(r.a + r.b);
@@ -134,10 +142,19 @@ describe('round generation', () => {
 describe('adaptive difficulty', () => {
   const p = { level: 1 as Level, streak: 0, struggle: 0 };
   it('moves up after two clean dives', () => {
-    let s = adaptLevel(p, [0, 0, 0, 0, 0]);
+    let s = adaptLevel(p, [1, 0, 1, 0, 1, 0, 0, 1, 0, 1]); // clean, not flawless
     expect(s.level).toBe(1);
-    s = adaptLevel(s, [0, 0, 1, 0, 0]);
+    s = adaptLevel(s, [1, 0, 1, 0, 1, 0, 0, 1, 0, 1]);
     expect(s.level).toBe(2);
+  });
+  it('moves up after a single near-flawless dive', () => {
+    const s = adaptLevel(p, [0, 0, 0, 0, 0, 0, 0, 1, 0, 0]);
+    expect(s.level).toBe(2);
+  });
+  it('a so-so dive costs progress but does not lose a level on its own', () => {
+    const s = adaptLevel({ level: 2 as Level, streak: 1, struggle: 0 }, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+    expect(s.level).toBe(2);
+    expect(s.streak).toBe(0);
   });
   it('never exceeds level 3 or drops below 1', () => {
     let s = { level: 3 as Level, streak: 5, struggle: 0 };
@@ -153,5 +170,96 @@ describe('adaptive difficulty', () => {
     expect(s.level).toBe(2);
     s = adaptLevel(s, [3, 3, 3, 3, 3]);
     expect(s.level).toBe(1);
+  });
+});
+
+describe('parent difficulty setting', () => {
+  it('shifts the adaptive level by one and stays inside 1..3', () => {
+    expect(effectiveLevel(2, 'auto')).toBe(2);
+    expect(effectiveLevel(2, 'easier')).toBe(1);
+    expect(effectiveLevel(2, 'harder')).toBe(3);
+    expect(effectiveLevel(1, 'easier')).toBe(1);
+    expect(effectiveLevel(3, 'harder')).toBe(3);
+  });
+});
+
+describe('compare and next-number rounds', () => {
+  it('compare: counts differ enough, in range, with the right side marked', () => {
+    for (const level of levels) for (let s = 0; s < 400; s++) {
+      const r = makeRound('compare', level, rng(s));
+      if (r.kind !== 'compare') throw new Error('kind');
+      const [a, b] = r.counts;
+      const max = level === 1 ? 5 : level === 2 ? 7 : 10;
+      for (const n of [a, b]) { expect(n).toBeGreaterThanOrEqual(1); expect(n).toBeLessThanOrEqual(max); }
+      expect(Math.abs(a - b)).toBeGreaterThanOrEqual(level === 3 ? 1 : 2);
+      const rightCount = r.ask === 'more' ? Math.max(a, b) : Math.min(a, b);
+      expect(r.counts[r.answer]).toBe(rightCount);
+      if (level === 1) expect(r.ask).toBe('more');
+    }
+  });
+
+  it('nextNumber: the hidden number completes a run, answer is among distinct choices', () => {
+    for (const level of levels) for (let s = 0; s < 400; s++) {
+      const r = makeRound('nextNumber', level, rng(s));
+      if (r.kind !== 'nextNumber') throw new Error('kind');
+      expect(r.seq.length).toBe(level === 1 ? 3 : level === 2 ? 4 : 5);
+      expect(r.seq[r.gap]).toBe(r.answer);
+      const step = r.seq[1] - r.seq[0];
+      expect(Math.abs(step)).toBe(1);
+      if (level < 3) expect(step).toBe(1);
+      r.seq.forEach((v, i) => { if (i > 0) expect(v - r.seq[i - 1]).toBe(step); });
+      r.seq.forEach((v) => { expect(v).toBeGreaterThanOrEqual(1); expect(v).toBeLessThanOrEqual(level === 1 ? 5 : 10); });
+      expect(r.choices).toContain(r.answer);
+      expect(new Set(r.choices).size).toBe(r.choices.length);
+      expect(r.gap).toBeGreaterThanOrEqual(level === 1 ? 2 : 1);
+      if (level === 1) expect(r.gap).toBe(2);
+    }
+  });
+});
+
+describe('variety and in-dive adjusting', () => {
+  it('does not repeat a recent puzzle when there is another to show', () => {
+    const recent: string[] = [];
+    const stream = mulberry(7);
+    let repeats = 0;
+    for (let i = 0; i < 300; i++) {
+      const r = makeFreshRound('add', 1, recent, stream);
+      const sig = roundSig(r);
+      if (recent.slice(-2).includes(sig)) repeats++;
+      recent.push(sig);
+    }
+    expect(repeats).toBe(0);
+  });
+  it('has more than three different sums at level 1', () => {
+    const seen = new Set<string>();
+    for (let s = 0; s < 300; s++) seen.add(roundSig(makeRound('add', 1, rng(s))));
+    expect(seen.size).toBeGreaterThanOrEqual(4);
+  });
+  it('shifts the second half up after a flawless first half and down after a rough one', () => {
+    expect(midDiveShift([0, 0, 0, 0, 0])).toBe(1);
+    expect(midDiveShift([1, 0, 0, 0, 0])).toBe(0);
+    expect(midDiveShift([2, 1, 1, 1, 0])).toBe(-1);
+  });
+});
+
+describe('dive length', () => {
+  it('plans exactly the chosen number of puzzles, never the same one twice running', () => {
+    for (const n of [4, 6, 8, 10]) for (let s = 0; s < 200; s++) {
+      const plan = planDive(rng(s), n);
+      expect(plan.length).toBe(n);
+      for (let i = 1; i < plan.length; i++) expect(plan[i]).not.toBe(plan[i - 1]);
+    }
+  });
+  it('only accepts supported lengths, falling back to the default', () => {
+    expect(cleanDiveLength(8)).toBe(8);
+    expect(cleanDiveLength('4')).toBe(4);
+    expect(cleanDiveLength(7)).toBe(6);
+    expect(cleanDiveLength(undefined)).toBe(6);
+    expect(DIVE_LENGTHS.every((n) => n % 2 === 0)).toBe(true);
+  });
+  it('mid-dive shift scales to a short first half', () => {
+    expect(midDiveShift([0, 0])).toBe(1);
+    expect(midDiveShift([1, 0])).toBe(0);
+    expect(midDiveShift([2, 2, 2])).toBe(-1);
   });
 });

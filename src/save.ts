@@ -1,18 +1,28 @@
 import { STARTER_FISH, FISH_NAMES, SPECIES, speciesById } from './data';
-import type { Level } from './rounds';
+import { DEFAULT_DIVE_LENGTH, cleanDiveLength, type Difficulty, type Level } from './rounds';
+
+export const MAX_NAME = 12;
 
 export interface SaveData {
+  name: string; // what the grown-up called this save ('' = "SLOT n")
   pearls: number;
-  fish: { id: string; name: string }[];
+  fish: { id: string; name: string; outfit?: string }[];
   decor: { id: string; x: number; y: number }[];
   level: Level;
+  diveLength: number; // parents: puzzles per dive (4, 6, 8 or 10; per save)
+  difficulty: Difficulty; // parents: nudge the puzzles easier or harder (per save)
   streak: number;
   struggle: number;
   muted: boolean;
+  calm: boolean; // parents: no big sea creatures (shark, kraken) in the random events
   dives: number;
   voice: string; // preferred speech voice name ('' = automatic)
   tankSeen: number; // widest tank (in screens) she has been shown, to celebrate growth once
   found: string[]; // every collectable species she has ever caught (the fish book)
+  paints: string[]; // paint colors she has bought (ids from PAINTS)
+  subColor: string; // paint on her submarine ('' = the original yellow)
+  decorPaint: Record<string, string>; // decoration id -> paint color, applied to every one of that kind
+  outfits: string[]; // outfits she has bought (ids from OUTFITS); worn per fish via fish[i].outfit
 }
 
 // Four save slots. Slot 1 keeps the original key, so a game saved before slots
@@ -24,6 +34,7 @@ const slotKey = (i: number): string => (i === 0 ? KEY : `${KEY}-s${i}`);
 
 function fresh(): SaveData {
   return {
+    name: '',
     pearls: 0,
     fish: STARTER_FISH.map((id, i) => ({ id, name: FISH_NAMES[i] })),
     decor: [
@@ -31,26 +42,40 @@ function fresh(): SaveData {
       { id: 'rock', x: 262, y: 194 },
     ],
     level: 1,
+    diveLength: DEFAULT_DIVE_LENGTH,
+    difficulty: 'auto',
     streak: 0,
     struggle: 0,
     muted: false,
+    calm: false,
     dives: 0,
     voice: '',
     tankSeen: 1,
     found: [...STARTER_FISH],
+    paints: ['yellow'],
+    subColor: '',
+    decorPaint: {},
+    outfits: [],
   };
 }
 
 /** Erase everything except her voice and sound settings. */
 export function resetGame(): void {
-  const keep = { voice: state.voice, muted: state.muted };
+  const keep = { voice: state.voice, muted: state.muted, calm: state.calm, name: state.name };
   Object.assign(state, fresh(), keep);
   save();
+}
+
+/** Upper-case letters, digits and spaces only (all the pixel font can draw), trimmed and capped. */
+export function cleanName(raw: unknown): string {
+  return String(raw ?? '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
 }
 
 function normalize(parsed: Partial<SaveData>): SaveData {
   const merged = { ...fresh(), ...parsed } as SaveData;
   // drop anything referring to species we no longer have
+  merged.name = cleanName(merged.name);
+  merged.diveLength = cleanDiveLength(merged.diveLength);
   merged.pearls = Math.max(0, Math.floor(Number(merged.pearls) || 0)); // heal an old double-charge bug
   merged.fish = merged.fish.filter((f) => speciesById(f.id).id === f.id);
   // the book remembers every collectable species she has found or still owns
@@ -103,6 +128,8 @@ export function save(): void {
 export const getActiveSlot = (): number => activeSlot;
 
 export interface SlotSummary {
+  name: string; // custom name or "SLOT n"
+  custom: boolean;
   pearls: number;
   fish: number;
   found: number;
@@ -112,15 +139,37 @@ export interface SlotSummary {
 export function slotSummaries(): (SlotSummary | null)[] {
   return Array.from({ length: SLOT_COUNT }, (_, i) => {
     const d = i === activeSlot ? state : readSlot(i);
-    return d ? { pearls: d.pearls, fish: d.fish.length, found: d.found.length } : null;
+    return d ? { name: d.name || `SLOT ${i + 1}`, custom: !!d.name, pearls: d.pearls, fish: d.fish.length, found: d.found.length } : null;
   });
+}
+
+/** The display name of the slot being played. */
+export const activeSlotName = (): string => state.name || `SLOT ${activeSlot + 1}`;
+
+/** Rename a slot that has a game in it. Returns false if it is empty. */
+export function renameSlot(i: number, raw: string): boolean {
+  const name = cleanName(raw);
+  if (i === activeSlot) {
+    state.name = name;
+    save();
+    return true;
+  }
+  const d = readSlot(i);
+  if (!d) return false;
+  d.name = name;
+  try {
+    localStorage.setItem(slotKey(i), JSON.stringify(d));
+  } catch {
+    return false;
+  }
+  return true;
 }
 
 /** Switch to another slot (starting a fresh game there if it is empty). */
 export function switchSlot(i: number): void {
   if (i === activeSlot || i < 0 || i >= SLOT_COUNT) return;
   save();
-  const keep = { voice: state.voice, muted: state.muted };
+  const keep = { voice: state.voice, muted: state.muted, calm: state.calm };
   const next = { ...(readSlot(i) ?? fresh()), ...keep };
   activeSlot = i;
   try {
@@ -139,7 +188,8 @@ export function copyToFreeSlot(): number | null {
   for (let i = 0; i < SLOT_COUNT; i++) {
     if (i !== activeSlot && readSlot(i) === null) {
       try {
-        localStorage.setItem(slotKey(i), JSON.stringify(state));
+        const copy = { ...state, name: state.name ? cleanName(`${state.name.slice(0, 7).trim()} COPY`) : '' };
+        localStorage.setItem(slotKey(i), JSON.stringify(copy));
         return i;
       } catch {
         return null;

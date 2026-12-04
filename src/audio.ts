@@ -143,6 +143,19 @@ class AudioSys {
     this.tone(440, 0.05, 'sine', 0.12);
     this.tone(660, 0.06, 'sine', 0.1, 0.05);
   }
+  /** Something big swims past: a low rumble. */
+  rumble(): void {
+    this.noise(1.4, 0.45, 220, 60, 'lowpass');
+    this.tone(70, 1.2, 'sine', 0.14, 0, 45);
+  }
+  plop(): void {
+    this.tone(260, 0.22, 'sine', 0.2, 0, 90);
+    this.noise(0.12, 0.25, 900, 300, 'lowpass');
+  }
+  horn(): void {
+    this.tone(196, 0.45, 'sawtooth', 0.07);
+    this.tone(147, 0.6, 'sawtooth', 0.07, 0.35);
+  }
   fanfare(): void {
     [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.28, 'square', 0.07, i * 0.1));
     this.tone(1047, 0.5, 'triangle', 0.12, 0.4);
