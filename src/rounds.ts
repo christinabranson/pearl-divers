@@ -6,7 +6,8 @@ export type Level = 1 | 2 | 3;
 export type RoundKind =
   | 'findNumber' | 'findLetter' | 'count' | 'add'
   | 'findColor' | 'findShape'
-  | 'pattern' | 'patternShape' | 'oddOne';
+  | 'pattern' | 'patternShape' | 'oddOne'
+  | 'compare' | 'nextNumber';
 
 export interface FindRound {
   kind: 'findNumber' | 'findLetter';
@@ -48,7 +49,22 @@ export interface AddRound {
   answer: number;
   choices: string[];
 }
-export type Round = FindRound | CountRound | PatternRound | AddRound | FindColorRound | FindShapeRound | OddRound;
+/** Two groups of fish: pop the group with more (or fewer). */
+export interface CompareRound {
+  kind: 'compare';
+  ask: 'more' | 'fewer';
+  counts: [number, number]; // fish in the left and right group (never equal)
+  answer: 0 | 1; // which group is right
+}
+/** A run of numbers with one hidden: 1, 2, ?, 4. */
+export interface NextNumberRound {
+  kind: 'nextNumber';
+  seq: number[]; // the whole run
+  gap: number; // index hidden
+  answer: number;
+  choices: number[];
+}
+export type Round = CompareRound | NextNumberRound | FindRound | CountRound | PatternRound | AddRound | FindColorRound | FindShapeRound | OddRound;
 
 /** Pacing knobs: a longer dive, but pearls (the big reward) stay at one per PEARL_EVERY puzzles. */
 export const ROUNDS_PER_DIVE = 10;
@@ -76,16 +92,16 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 const levelCfg = {
   1: { numMax: 5, letters: 6, choices: 3, countMax: 3, sumMax: 3, motifs: ['AB'], patLen: 3, patChoices: 2,
-    colorsN: 3, shapesN: 3, oddMode: 'color', oddItems: 4 },
+    colorsN: 3, shapesN: 3, oddMode: 'color', oddItems: 4, cmpMax: 5, cmpDiff: 2, fewer: 0, seqLen: 3, seqMax: 5 },
   2: { numMax: 10, letters: 13, choices: 4, countMax: 5, sumMax: 5, motifs: ['AB'], patLen: 4, patChoices: 2,
-    colorsN: 4, shapesN: 5, oddMode: 'shape', oddItems: 4 },
+    colorsN: 4, shapesN: 5, oddMode: 'shape', oddItems: 4, cmpMax: 7, cmpDiff: 2, fewer: 0.4, seqLen: 4, seqMax: 10 },
   3: { numMax: 10, letters: 26, choices: 5, countMax: 10, sumMax: 10, motifs: ['AB'], patLen: 5, patChoices: 3,
-    colorsN: 6, shapesN: 6, oddMode: 'both', oddItems: 5 },
+    colorsN: 6, shapesN: 6, oddMode: 'both', oddItems: 5, cmpMax: 10, cmpDiff: 1, fewer: 0.5, seqLen: 5, seqMax: 10 },
 } as const;
 
 /** Skill families: each dive touches numbers, letters, colors/shapes and logic. */
 export const FAMILIES: Record<string, RoundKind[]> = {
-  math: ['findNumber', 'count', 'add'],
+  math: ['findNumber', 'count', 'add', 'compare', 'nextNumber'],
   letters: ['findLetter'],
   visual: ['findColor', 'findShape'],
   logic: ['pattern', 'patternShape', 'oddOne'],
@@ -187,6 +203,29 @@ export function makeRound(kind: RoundKind, level: Level, rng: Rng = Math.random)
       const items = Array.from({ length: cfg.oddItems }, (_, i) =>
         i === odd ? { shape: oddShape, color: oddColor } : { shape, color });
       return { kind, items, odd };
+    }
+    case 'compare': {
+      let a: number, b: number;
+      do {
+        a = randInt(1, cfg.cmpMax, rng);
+        b = randInt(1, cfg.cmpMax, rng);
+      } while (Math.abs(a - b) < cfg.cmpDiff);
+      const ask = rng() < cfg.fewer ? 'fewer' : 'more';
+      const leftWins = ask === 'more' ? a > b : a < b;
+      return { kind, ask, counts: [a, b], answer: leftWins ? 0 : 1 };
+    }
+    case 'nextNumber': {
+      // levels 1-2 count up; level 3 sometimes counts down. The gap is the last
+      // number at first, then anywhere but the very first.
+      const len = cfg.seqLen;
+      const down = level === 3 && rng() < 0.4;
+      const start = down ? randInt(len, cfg.seqMax, rng) : randInt(1, cfg.seqMax - len + 1, rng);
+      const seq = Array.from({ length: len }, (_, i) => (down ? start - i : start + i));
+      const gap = level === 1 ? len - 1 : level === 2 ? (rng() < 0.5 ? len - 1 : randInt(1, len - 2, rng)) : randInt(1, len - 1, rng);
+      const answer = seq[gap];
+      const pool = Array.from({ length: cfg.seqMax }, (_, i) => i + 1).filter((n) => n !== answer);
+      const others = shuffle(pool, rng).slice(0, cfg.choices - 1);
+      return { kind, seq, gap, answer, choices: shuffle([answer, ...others], rng) };
     }
     case 'add': {
       let a: number, b: number;

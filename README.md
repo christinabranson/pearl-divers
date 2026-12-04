@@ -52,6 +52,14 @@ Difficulty adapts quietly (levels 1-3) from how many misses a dive had; see
 "odd one" differs by color only; level 2 adds shapes; level 3 uses 6 colors and
 6 shapes and mixes both.
 
+Two more number puzzles live in the math family. **Which has more?** (`compare`) shows two
+bubbles of fish and she pops the bigger group; level 1 asks "more" with groups up to 5, level 2
+adds "fewer" (up to 7), level 3 goes to 10 with groups that can differ by just one. After a miss
+the fish in both bubbles are counted out loud. **What comes next?** (`nextNumber`) hides one
+number in a run: level 1 is `2 3 ?`, level 2 has four numbers and sometimes a gap in the middle,
+level 3 has five (sometimes counting down) with the gap anywhere but first. Equal groups are not
+asked yet, since "pop the one that is the same" needs a different interaction.
+
 To test a specific round order, set `window.__pearlPlan = ['oddOne', ...]` before
 starting the Dive scene.
 

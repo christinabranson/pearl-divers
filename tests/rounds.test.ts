@@ -165,3 +165,37 @@ describe('parent difficulty setting', () => {
     expect(effectiveLevel(3, 'harder')).toBe(3);
   });
 });
+
+describe('compare and next-number rounds', () => {
+  it('compare: counts differ enough, in range, with the right side marked', () => {
+    for (const level of levels) for (let s = 0; s < 400; s++) {
+      const r = makeRound('compare', level, rng(s));
+      if (r.kind !== 'compare') throw new Error('kind');
+      const [a, b] = r.counts;
+      const max = level === 1 ? 5 : level === 2 ? 7 : 10;
+      for (const n of [a, b]) { expect(n).toBeGreaterThanOrEqual(1); expect(n).toBeLessThanOrEqual(max); }
+      expect(Math.abs(a - b)).toBeGreaterThanOrEqual(level === 3 ? 1 : 2);
+      const rightCount = r.ask === 'more' ? Math.max(a, b) : Math.min(a, b);
+      expect(r.counts[r.answer]).toBe(rightCount);
+      if (level === 1) expect(r.ask).toBe('more');
+    }
+  });
+
+  it('nextNumber: the hidden number completes a run, answer is among distinct choices', () => {
+    for (const level of levels) for (let s = 0; s < 400; s++) {
+      const r = makeRound('nextNumber', level, rng(s));
+      if (r.kind !== 'nextNumber') throw new Error('kind');
+      expect(r.seq.length).toBe(level === 1 ? 3 : level === 2 ? 4 : 5);
+      expect(r.seq[r.gap]).toBe(r.answer);
+      const step = r.seq[1] - r.seq[0];
+      expect(Math.abs(step)).toBe(1);
+      if (level < 3) expect(step).toBe(1);
+      r.seq.forEach((v, i) => { if (i > 0) expect(v - r.seq[i - 1]).toBe(step); });
+      r.seq.forEach((v) => { expect(v).toBeGreaterThanOrEqual(1); expect(v).toBeLessThanOrEqual(level === 1 ? 5 : 10); });
+      expect(r.choices).toContain(r.answer);
+      expect(new Set(r.choices).size).toBe(r.choices.length);
+      expect(r.gap).toBeGreaterThanOrEqual(level === 1 ? 2 : 1);
+      if (level === 1) expect(r.gap).toBe(2);
+    }
+  });
+});
