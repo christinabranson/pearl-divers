@@ -3,9 +3,10 @@ import { TILE_W, W, decorById, outfitById, speciesById, type Species } from '../
 import { audio } from '../audio';
 import { state, save } from '../save';
 import { menuBar } from '../menubar';
+import { goalInfo, pearlsToGo } from '../goal';
 import { decorKey, outfitPose, subKey } from '../shopart';
 import { tankScreens } from '../collection';
-import { PearlCounter, burst, fadeIn, fitScale, goto, iconButton, pixelText, ambientBubbles, sparkle } from '../ui';
+import { PearlCounter, burst, fadeIn, fitScale, goto, iconButton, panel, pixelText, ambientBubbles, sparkle } from '../ui';
 
 const SAND_TOP = 170; // y where the sand starts (water above, bar below)
 const BAR_Y = 206;
@@ -101,6 +102,7 @@ export class TankScene extends Phaser.Scene {
 
     // HUD
     menuBar(this, () => goto(this, 'Tank'));
+    this.goalChip();
 
 
     // page dots and edge arrows say the tank is wider than the screen
@@ -380,6 +382,27 @@ export class TankScene extends Phaser.Scene {
       this.lastCheer = now;
       audio.speak('Aww!');
     }
+  }
+
+  /** "Saving for": the goal item with a bar of how close she is. Tap it to hear how many pearls to go. */
+  private goalChip(): void {
+    const goal = goalInfo(state.goal, state);
+    if (!goal) return;
+    const have = Math.min(state.pearls, goal.price);
+    const ready = state.pearls >= goal.price;
+    const c = this.add.container(52, 36).setDepth(40).setScrollFactor(0);
+    c.add(panel(this, 92, 24, ready ? 0x2b9a5a : 0x14507a, ready ? 0x5fd18d : 0x3a86b8, 0x0b3050));
+    c.add(this.add.image(-34, 0, goal.tex).setScale(fitScale(this, goal.tex, 18, 18, 1.4, 0.3)));
+    const bw = 56;
+    c.add(this.add.rectangle(10, 4, bw, 6, 0x0b1730));
+    if (have > 0) c.add(this.add.rectangle(10 - bw / 2 + (bw * have) / goal.price / 2, 4, (bw * have) / goal.price, 4, ready ? 0x7dffa0 : 0xffd34d));
+    c.add(pixelText(this, ready ? 'GO SHOP!' : 'SAVING', 10, -6, 1, 0xffffff));
+    c.setSize(92, 24).setInteractive({ useHandCursor: true });
+    c.on('pointerup', () => {
+      audio.tap();
+      audio.speak(ready ? `You have enough for the ${goal.name}! Go to the shop!` : `You are saving for the ${goal.name}. ${pearlsToGo(goal, state.pearls)} more pearls to go!`);
+    });
+    if (ready) this.tweens.add({ targets: c, scale: 1.06, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
   }
 
   /** Feeding is limited: returns false (and says so) once the fish are full, until the next dive. */
