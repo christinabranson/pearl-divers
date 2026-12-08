@@ -6,6 +6,7 @@ import {
   type FindColorRound, type FindShapeRound, type OddRound, type CompareRound, type NextNumberRound,
 } from '../rounds';
 import { audio } from '../audio';
+import { FEEDS_PER_DIVE } from '../collection';
 import { planEvent, type EventKind, type EventPlan } from '../eventplan';
 import { playEvent } from '../events';
 import { state, save } from '../save';
@@ -224,6 +225,7 @@ export class DiveScene extends Phaser.Scene {
     state.streak = next.streak;
     state.struggle = next.struggle;
     state.dives++;
+    state.feedsLeft = FEEDS_PER_DIVE; // hungry again after a dive
     save();
     this.clearRound();
     audio.fanfare();

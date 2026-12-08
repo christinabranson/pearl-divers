@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
 import { DECOR, MAX_DECOR, OUTFITS, PAINTS, W, numWord, decorById, speciesById, type DecorDef } from '../data';
 import { audio } from '../audio';
-import { tankScreens } from '../collection';
+import { sellValue, tankScreens } from '../collection';
 import { state, save } from '../save';
 import { menuBar } from '../menubar';
 import { decorKey, outfitPose, paintedKey, subKey } from '../shopart';
 import { NAVY, PearlCounter, burst, fadeIn, fitScale, goto, homeButton, panel, pixelText, sparkle, tileBg } from '../ui';
 
-type Tab = 'decor' | 'toys' | 'paint' | 'outfits';
+type Tab = 'decor' | 'toys' | 'paint' | 'outfits' | 'sell';
 
 /** Anything the shop can sell: shown on the pay screen and handed to onBought once paid for. */
 interface Sale {
@@ -65,25 +65,26 @@ export class ShopScene extends Phaser.Scene {
 
     // tabs: DECOR / TOYS / PAINT / OUTFITS
     const defs: { tab: Tab; icon: string; label: string; max: number }[] = [
-      { tab: 'decor', icon: 'castle', label: 'DECOR', max: 24 },
-      { tab: 'toys', icon: 't_ball', label: 'TOYS', max: 18 },
-      { tab: 'paint', icon: 'ico_paint', label: 'PAINT', max: 22 },
-      { tab: 'outfits', icon: 'o_partyhat', label: 'OUTFITS', max: 20 },
+      { tab: 'decor', icon: 'castle', label: 'DECOR', max: 20 },
+      { tab: 'toys', icon: 't_ball', label: 'TOYS', max: 16 },
+      { tab: 'paint', icon: 'ico_paint', label: 'PAINT', max: 20 },
+      { tab: 'outfits', icon: 'o_partyhat', label: 'OUTFITS', max: 18 },
+      { tab: 'sell', icon: 'pearl', label: 'SELL', max: 14 },
     ];
-    const x0 = Math.max(96, W / 2 - 60);
+    const x0 = Math.max(86, W / 2 - 74);
     defs.forEach((d, i) => {
-      const c = this.add.container(x0 + i * 56, 29).setDepth(30);
-      c.add(panel(this, 52, 26, 0x4a3070, 0x6b4a99, 0x2b1a47));
+      const c = this.add.container(x0 + i * 46, 29).setDepth(30);
+      c.add(panel(this, 44, 26, 0x4a3070, 0x6b4a99, 0x2b1a47));
       c.add(this.add.image(0, -3, d.icon).setScale(fitScale(this, d.icon, d.max, 14, 1.6, 0.3)));
       c.add(pixelText(this, d.label, 0, 8, 1, 0xffffff));
-      c.setSize(52, 26).setInteractive({ useHandCursor: true });
+      c.setSize(44, 26).setInteractive({ useHandCursor: true });
       c.on('pointerup', () => {
         if (this.busy || this.tab === d.tab) return;
         audio.tap();
         this.tab = d.tab;
         this.page = 0;
         this.build();
-        this.crabSays(d.tab === 'toys' ? 'Toys!' : d.tab === 'paint' ? 'Pick a paint color!' : d.tab === 'outfits' ? 'Outfits for your fish!' : 'Decorations!');
+        this.crabSays(d.tab === 'sell' ? 'Sell back things you do not want. You get half the pearls back.' : d.tab === 'toys' ? 'Toys!' : d.tab === 'paint' ? 'Pick a paint color!' : d.tab === 'outfits' ? 'Outfits for your fish!' : 'Decorations!');
       });
       this.tabBtns.push(c);
     });
@@ -108,9 +109,10 @@ export class ShopScene extends Phaser.Scene {
 
   private build(): void {
     this.clearStage();
-    this.crab.setDepth(this.tab === 'decor' || this.tab === 'toys' ? 20 : 5); // the paint and outfit panels sit in front of the crab
-    this.tabBtns.forEach((c, i) => c.setAlpha(['decor', 'toys', 'paint', 'outfits'][i] === this.tab ? 1 : 0.6));
-    if (this.tab === 'decor' || this.tab === 'toys') this.buildShelves();
+    this.crab.setDepth(this.tab === 'decor' || this.tab === 'toys' || this.tab === 'sell' ? 20 : 5); // the paint and outfit panels sit in front of the crab
+    this.tabBtns.forEach((c, i) => c.setAlpha(['decor', 'toys', 'paint', 'outfits', 'sell'][i] === this.tab ? 1 : 0.6));
+    if (this.tab === 'sell') this.buildSell();
+    else if (this.tab === 'decor' || this.tab === 'toys') this.buildShelves();
     else if (this.tab === 'paint') this.buildPaint();
     else this.buildOutfits();
   }
@@ -379,6 +381,102 @@ export class ShopScene extends Phaser.Scene {
     }
     this.registry.set('focusPage', page); // the tank opens on it
     state.decor.push({ id: def.id, x, y: def.surface ? 56 : 186 + Math.round(Math.random() * 12) });
+  }
+
+  // ------------------------------------------------------------------- sell
+
+  /** What she owns, on the shelves: tap one to sell it back for half its pearls. */
+  private buildSell(): void {
+    const owned = state.decor.map((d, index) => ({ index, def: decorById(d.id) }));
+    if (owned.length === 0) {
+      this.add2(pixelText(this, 'NOTHING TO SELL YET', W / 2, 120, 2, 0x8fb4ff)).setDepth(10);
+      return;
+    }
+    const perPage = 10;
+    const pages = Math.ceil(owned.length / perPage);
+    this.page = Math.min(this.page, pages - 1);
+    const pitch = (W - 68) / 4;
+    owned.slice(this.page * perPage, (this.page + 1) * perPage).forEach(({ index, def }, si) => {
+      const x = 34 + (si % 5) * pitch;
+      const y = SLOT_Y[Math.floor(si / 5)];
+      const tex = decorKey(this, def.id, def.tex);
+      const img = this.add2(this.add.image(x, y, tex).setOrigin(0.5, 1).setScale(fitScale(this, tex, 54, 46, 1.7, 0.8)).setDepth(10));
+      img.setInteractive({ useHandCursor: true });
+      img.input!.hitArea.setTo(-10, -10, img.width + 20, img.height + 24);
+      img.on('pointerdown', () => this.tapSell(index));
+      this.pearlsFor(x, y + 9, sellValue(def.price), 0.85);
+    });
+    if (pages > 1) {
+      const more = this.add2(this.add.container(W - 70, 222).setDepth(40));
+      more.add(panel(this, 56, 22, 0x6a3fb0, 0xa57be8, 0x44287a));
+      more.add(pixelText(this, this.page === pages - 1 ? 'BACK' : 'MORE', 0, 0, 2, 0xffffff));
+      more.setSize(56, 22).setInteractive({ useHandCursor: true });
+      more.on('pointerup', () => {
+        if (this.busy) return;
+        audio.tap();
+        this.page = (this.page + 1) % pages;
+        this.build();
+      });
+    }
+  }
+
+  private tapSell(index: number): void {
+    if (this.busy || !state.decor[index]) return;
+    this.openSell(index);
+  }
+
+  private openSell(index: number): void {
+    this.busy = true;
+    this.completing = false;
+    const myId = ++this.buyId;
+    const keep = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+      this.overlay.push(o);
+      return o;
+    };
+    const def = decorById(state.decor[index].id);
+    const value = sellValue(def.price);
+    const tex = decorKey(this, def.id, def.tex);
+    keep(this.add.rectangle(W / 2, 120, W, 240, 0x07182c, 0.92).setDepth(100)).setInteractive();
+
+    const back = keep(this.add.container(38, 218).setDepth(105));
+    back.add(panel(this, 62, 22, 0x2b9a5a, 0x5fd18d, 0x186a3a));
+    back.add(pixelText(this, 'BACK', 0, 0, 2, 0xffffff));
+    back.setSize(62, 22).setInteractive({ useHandCursor: true });
+    back.on('pointerup', () => {
+      if (this.completing || myId !== this.buyId) return;
+      audio.tap();
+      this.closeBuy();
+    });
+
+    keep(this.add.image(W / 2, 80, tex).setScale(fitScale(this, tex, 90, 64, 3.4, 1.4)).setDepth(101));
+    keep(pixelText(this, `SELL ${def.name}?`, W / 2, 28, 2, 0xffffff)).setDepth(101);
+    for (let i = 0; i < value; i++) {
+      const row = Math.floor(i / 5);
+      const inRow = Math.min(5, value - row * 5);
+      keep(this.add.image(W / 2 + ((i % 5) - (inRow - 1) / 2) * 22, 140 + row * 20, 'pearl').setScale(1.9).setDepth(101));
+    }
+    keep(pixelText(this, `YOU GET ${value}`, W / 2, 190, 2, 0xffe14a)).setDepth(101);
+
+    // a big, clearly different button so it is never hit by accident
+    const sell = keep(this.add.container(W - 56, 218).setDepth(105));
+    sell.add(panel(this, 84, 22, 0xb5532a, 0xe88a5a, 0x7a3418));
+    sell.add(pixelText(this, 'SELL IT', 0, 0, 2, 0xffffff));
+    sell.setSize(84, 22).setInteractive({ useHandCursor: true });
+    sell.on('pointerup', () => {
+      if (this.completing || myId !== this.buyId || !state.decor[index]) return;
+      this.completing = true;
+      state.decor.splice(index, 1);
+      state.pearls += value;
+      save();
+      this.counter.setValue(state.pearls);
+      audio.coin();
+      sparkle(this, W / 2, 88, 10);
+      this.crabSays(`Sold! You got ${numWord(value)} ${value === 1 ? 'pearl' : 'pearls'}. Now you have ${numWord(state.pearls)}.`);
+      this.time.delayedCall(1500, () => {
+        if (myId === this.buyId) this.closeBuy();
+      });
+    });
+    this.crabSays(`Sell the ${def.name}? You get ${numWord(value)} ${value === 1 ? 'pearl' : 'pearls'} back.`);
   }
 
   // -------------------------------------------------------------- pay screen

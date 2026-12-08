@@ -33,8 +33,14 @@ export const foundCount = (found: readonly string[]): number =>
 
 export const TOTAL_SPECIES = SPECIES.length;
 
-/** The tank is one screen wide and grows by a screen for every 8 fish and decorations. */
+/** The tank is one screen wide and grows by a screen (up to 8) for every 8 fish and decorations. */
 export const ITEMS_PER_SCREEN = 8;
-export const MAX_TANK_SCREENS = 4;
+export const MAX_TANK_SCREENS = 8;
 export const tankScreens = (items: number): number =>
   Math.min(MAX_TANK_SCREENS, 1 + Math.floor(Math.max(0, items) / ITEMS_PER_SCREEN));
+
+/** Feeding is limited so it stays a treat: this many feeds, then the fish are full until the next dive. */
+export const FEEDS_PER_DIVE = 5;
+
+/** Selling a decoration back returns half its price, rounded up (so a 1-pearl rock still returns 1). */
+export const sellValue = (price: number): number => Math.max(1, Math.ceil(price / 2));

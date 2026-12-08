@@ -1,4 +1,5 @@
 import { STARTER_FISH, FISH_NAMES, SPECIES, speciesById } from './data';
+import { FEEDS_PER_DIVE } from './collection';
 import { DEFAULT_DIVE_LENGTH, cleanDiveLength, type Difficulty, type Level } from './rounds';
 
 export const MAX_NAME = 12;
@@ -16,6 +17,7 @@ export interface SaveData {
   muted: boolean;
   calm: boolean; // parents: no big sea creatures (shark, kraken) in the random events
   dives: number;
+  feedsLeft: number; // feeds left before the fish are full (refilled by finishing a dive)
   voice: string; // preferred speech voice name ('' = automatic)
   tankSeen: number; // widest tank (in screens) she has been shown, to celebrate growth once
   found: string[]; // every collectable species she has ever caught (the fish book)
@@ -49,6 +51,7 @@ function fresh(): SaveData {
     muted: false,
     calm: false,
     dives: 0,
+    feedsLeft: FEEDS_PER_DIVE,
     voice: '',
     tankSeen: 1,
     found: [...STARTER_FISH],
@@ -77,6 +80,7 @@ function normalize(parsed: Partial<SaveData>): SaveData {
   merged.name = cleanName(merged.name);
   merged.diveLength = cleanDiveLength(merged.diveLength);
   merged.pearls = Math.max(0, Math.floor(Number(merged.pearls) || 0)); // heal an old double-charge bug
+  merged.feedsLeft = Math.min(FEEDS_PER_DIVE, Math.max(0, Math.floor(Number(merged.feedsLeft) || 0)));
   merged.fish = merged.fish.filter((f) => speciesById(f.id).id === f.id);
   // the book remembers every collectable species she has found or still owns
   const collectable = new Set(SPECIES.map((sp) => sp.id));
