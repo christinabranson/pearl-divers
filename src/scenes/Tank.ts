@@ -3,9 +3,10 @@ import { TILE_W, W, decorById, outfitById, speciesById, type Species } from '../
 import { audio } from '../audio';
 import { state, save } from '../save';
 import { menuBar } from '../menubar';
+import { goalInfo, pearlsToGo } from '../goal';
 import { decorKey, outfitPose, subKey } from '../shopart';
 import { tankScreens } from '../collection';
-import { PearlCounter, burst, fadeIn, fitScale, goto, iconButton, pixelText, ambientBubbles, sparkle } from '../ui';
+import { PearlCounter, burst, fadeIn, fitScale, goto, iconButton, panel, pixelText, ambientBubbles, sparkle } from '../ui';
 
 const SAND_TOP = 170; // y where the sand starts (water above, bar below)
 const BAR_Y = 206;
@@ -32,6 +33,8 @@ interface Critter {
   pause: number; // being petted: hold still until this time (ms)
   petAt: number;
   emoteAt: number;
+  playUntil: number; // heading for the ball until this time (ms)
+  hitAt: number; // last time it bumped the ball
   hat?: Phaser.GameObjects.Image; // outfit
   outfitId?: string;
 }
@@ -54,6 +57,7 @@ export class TankScene extends Phaser.Scene {
   private pan: { x: number; sx: number; moved: boolean } | null = null;
   private touch: { c: Critter; lx: number; ly: number; dist: number } | null = null;
   private lastCheer = 0;
+  private feedBtn?: Phaser.GameObjects.Container;
 
   constructor() {
     super('Tank');
@@ -98,6 +102,7 @@ export class TankScene extends Phaser.Scene {
 
     // HUD
     menuBar(this, () => goto(this, 'Tank'));
+    this.goalChip();
 
 
     // page dots and edge arrows say the tank is wider than the screen
@@ -139,9 +144,11 @@ export class TankScene extends Phaser.Scene {
     const x0 = W / 2 - 108;
     items.forEach((it, i) => {
       const x = x0 + i * gap;
-      iconButton(this, x, 218, 38, 24, it.tex, it.act, { iconScale: it.scale, pulse: it.pulse, ...tile }).setDepth(40).setScrollFactor(0);
+      const btn = iconButton(this, x, 218, 38, 24, it.tex, it.act, { iconScale: it.scale, pulse: it.pulse, ...tile }).setDepth(40).setScrollFactor(0);
+      if (it.word === 'FEED') this.feedBtn = btn;
       pixelText(this, it.word, x, 235, 1, 0xffffff).setDepth(40).setScrollFactor(0);
     });
+    this.refreshFeedButton();
     const px = x0 + 3 * gap + 60;
     new PearlCounter(this, px, 218).container.setDepth(40).setScrollFactor(0);
     pixelText(this, 'PEARLS', px, 235, 1, 0xffffff).setDepth(40).setScrollFactor(0);
@@ -180,7 +187,7 @@ export class TankScene extends Phaser.Scene {
       this.pan = null;
       if (!pan) return;
       if (!pan.moved) {
-        if (p.y < SAND_TOP - 6) this.dropFood(p.worldX);
+        if (p.y < SAND_TOP - 6 && this.useFeed()) this.dropFood(p.worldX);
         return;
       }
       // settle on the nearest screen, leaning the way she swiped
@@ -208,7 +215,14 @@ export class TankScene extends Phaser.Scene {
         state.decor[idx].y = Math.round(obj.y);
         save();
       }
-      if (!this.dragMoved) audio.speak(String(obj.getData('decorName')));
+      if (!this.dragMoved) {
+        const toy = this.toys.find((t) => t.img === obj);
+        if (toy?.id === 'ball') {
+          toy.vy = -150;
+          toy.vx = (Math.random() - 0.5) * 120;
+          audio.pop();
+        } else audio.speak(String(obj.getData('decorName')));
+      }
       else audio.tap();
     });
     this.input.on('dragstart', (p: Phaser.Input.Pointer, obj: Phaser.GameObjects.Image) => {
@@ -260,6 +274,10 @@ export class TankScene extends Phaser.Scene {
     }
   }
 
+  private ball(): Phaser.GameObjects.Image | undefined {
+    return this.toys.find((t) => t.id === 'ball')?.img;
+  }
+
   /** Toys that do something: fish nudge the ball around, the magic chest opens when a fish swims by. */
   private updateToys(time: number, dt: number): void {
     for (const t of this.toys) {
@@ -267,21 +285,29 @@ export class TankScene extends Phaser.Scene {
       if (t.id === 'ball' && this.dragObj !== img) {
         const floor = SAND_TOP + 20;
         for (const c of this.critters) {
-          if (c.sp.swim === 'sand') continue;
+          if (c.sp.swim === 'sand' || time - c.hitAt < 600) continue;
           const d = Phaser.Math.Distance.Between(img.x, img.y - 8, c.img.x, c.img.y);
-          if (d < 22 + c.img.displayWidth * 0.35) {
-            t.vx += ((img.x - c.img.x) / Math.max(d, 1)) * 70 * dt * 9;
-            t.vy -= 38 * dt * 9;
+          if (d < 20 + c.img.displayWidth * 0.45) {
+            // a proper bump: the ball pops up and away from the fish, and spins
+            c.hitAt = time;
+            c.playUntil = 0;
+            const dir = img.x === c.img.x ? (c.img.flipX ? -1 : 1) : Math.sign(img.x - c.img.x);
+            t.vx = dir * (70 + Math.random() * 40);
+            t.vy = -(90 + Math.random() * 40);
+            audio.pop();
+            burst(this, img.x, img.y - 8, 3);
+            this.emote(c, 'emo_smile');
           }
         }
-        t.vy += 22 * dt; // sinks slowly
-        t.vx *= 0.985;
-        t.vy *= 0.985;
+        t.vy += 70 * dt; // gravity pulls it down; fish bumps send it back up
+        const drag = Math.pow(0.4, dt); // water slows it
+        t.vx *= drag;
+        t.vy *= Math.pow(0.55, dt);
         img.x = Phaser.Math.Clamp(img.x + t.vx * dt, 14, this.worldW - 14);
         img.y += t.vy * dt;
-        if (img.y > floor) { img.y = floor; t.vy = -Math.abs(t.vy) * 0.45; }
+        if (img.y > floor) { img.y = floor; t.vy = -Math.abs(t.vy) * 0.55; if (Math.abs(t.vy) < 12) t.vy = 0; }
         if (img.y < 60) { img.y = 60; t.vy = Math.abs(t.vy) * 0.3; }
-        if (img.x <= 14 || img.x >= this.worldW - 14) t.vx *= -0.5;
+        if (img.x <= 14 || img.x >= this.worldW - 14) t.vx *= -0.6;
         img.setDepth(6 + img.y / 100);
         img.setAngle(img.angle + t.vx * dt * 2);
       }
@@ -314,7 +340,7 @@ export class TankScene extends Phaser.Scene {
       sp, name, img, tx: x, ty: y,
       speed: onSand ? 12 : sp.swim === 'float' ? 9 : (16 + Math.random() * 14) * sp.pace,
       base,
-      phase: Math.random() * 6, eating: false, pause: 0, petAt: 0, emoteAt: 0,
+      phase: Math.random() * 6, eating: false, pause: 0, petAt: 0, emoteAt: 0, playUntil: 0, hitAt: 0,
     };
     const o = outfit ? outfitById(outfit) : undefined;
     if (o) {
@@ -358,8 +384,56 @@ export class TankScene extends Phaser.Scene {
     }
   }
 
+  /** "Saving for": the goal item with a bar of how close she is. Tap it to hear how many pearls to go. */
+  private goalChip(): void {
+    const goal = goalInfo(state.goal, state);
+    if (!goal) return;
+    const have = Math.min(state.pearls, goal.price);
+    const ready = state.pearls >= goal.price;
+    const c = this.add.container(52, 36).setDepth(40).setScrollFactor(0);
+    c.add(panel(this, 92, 24, ready ? 0x2b9a5a : 0x14507a, ready ? 0x5fd18d : 0x3a86b8, 0x0b3050));
+    c.add(this.add.image(-34, 0, goal.tex).setScale(fitScale(this, goal.tex, 18, 18, 1.4, 0.3)));
+    const bw = 56;
+    c.add(this.add.rectangle(10, 4, bw, 6, 0x0b1730));
+    if (have > 0) c.add(this.add.rectangle(10 - bw / 2 + (bw * have) / goal.price / 2, 4, (bw * have) / goal.price, 4, ready ? 0x7dffa0 : 0xffd34d));
+    c.add(pixelText(this, ready ? 'GO SHOP!' : 'SAVING', 10, -6, 1, 0xffffff));
+    c.setSize(92, 24).setInteractive({ useHandCursor: true });
+    c.on('pointerup', () => {
+      audio.tap();
+      audio.speak(ready ? `You have enough for the ${goal.name}! Go to the shop!` : `You are saving for the ${goal.name}. ${pearlsToGo(goal, state.pearls)} more pearls to go!`);
+    });
+    if (ready) this.tweens.add({ targets: c, scale: 1.06, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+  }
+
+  /** Feeding is limited: returns false (and says so) once the fish are full, until the next dive. */
+  private useFeed(): boolean {
+    if (state.feedsLeft <= 0) {
+      this.fishFull();
+      return false;
+    }
+    state.feedsLeft--;
+    save();
+    this.refreshFeedButton();
+    return true;
+  }
+
+  private refreshFeedButton(): void {
+    this.feedBtn?.setAlpha(state.feedsLeft > 0 ? 1 : 0.45);
+  }
+
+  private fishFull(): void {
+    audio.wrong();
+    if (this.feedBtn) this.tweens.add({ targets: this.feedBtn, x: this.feedBtn.x + 3, duration: 50, yoyo: true, repeat: 3 });
+    if (this.time.now - this.lastCheer < 2500) return;
+    this.lastCheer = this.time.now;
+    audio.speak("I'm full! Let's go diving!");
+    const banner = pixelText(this, "I'M FULL! LET'S DIVE!", W / 2, 44, 2, 0xffe14a).setDepth(60).setScrollFactor(0);
+    this.tweens.add({ targets: banner, alpha: 0, delay: 1800, duration: 500, onComplete: () => banner.destroy() });
+  }
+
   /** The food jar: sprinkle flakes across whatever part of the tank is on screen. */
   private sprinkle(): void {
+    if (!this.useFeed()) return;
     const x0 = this.cameras.main.scrollX;
     for (const f of [0.22, 0.5, 0.78]) this.dropFood(x0 + W * f);
     if (this.time.now - this.lastCheer > 5000) {
@@ -482,6 +556,15 @@ export class TankScene extends Phaser.Scene {
       } else if (!chasing) {
         c.tx = 24 + Math.random() * (this.worldW - 48);
         c.ty = onSand ? SAND_TOP + 15 : 40 + Math.random() * 120;
+        // sometimes go and bat the ball about
+        if (!onSand && this.ball() && Math.random() < 0.5) c.playUntil = time + 4000 + Math.random() * 3000;
+      }
+      if (!onSand && !chasing && time < c.playUntil) {
+        const ball = this.ball();
+        if (ball) {
+          c.tx = ball.x;
+          c.ty = ball.y - 8;
+        }
       }
       if (sp.swim === 'float') {
         const s = c.base + Math.sin(time / 380 + c.phase) * 0.12;

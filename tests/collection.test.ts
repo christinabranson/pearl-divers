@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPECIES } from '../src/data';
-import { REPEAT_PEARLS, foundCount, isNewCatch, pickCatch, tankScreens, TOTAL_SPECIES } from '../src/collection';
+import { REPEAT_PEARLS, foundCount, isNewCatch, pickCatch, tankScreens, sellValue, FEEDS_PER_DIVE, TOTAL_SPECIES } from '../src/collection';
 
 function lcg(seed: number): () => number {
   let s = seed;
@@ -53,6 +53,18 @@ describe('collection', () => {
     expect(tankScreens(8)).toBe(2);
     expect(tankScreens(16)).toBe(3);
     expect(tankScreens(24)).toBe(4);
-    expect(tankScreens(99)).toBe(4);
+    expect(tankScreens(56)).toBe(8);
+    expect(tankScreens(99)).toBe(8);
+  });
+});
+
+describe('feeding and selling back', () => {
+  it('allows five feeds per dive', () => {
+    expect(FEEDS_PER_DIVE).toBe(5);
+  });
+  it('returns half the price, rounded up, never less than one pearl', () => {
+    expect(sellValue(1)).toBe(1);
+    expect(sellValue(3)).toBe(2);
+    expect(sellValue(10)).toBe(5);
   });
 });
