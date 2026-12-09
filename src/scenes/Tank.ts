@@ -384,25 +384,72 @@ export class TankScene extends Phaser.Scene {
     }
   }
 
-  /** "Saving for": the goal item with a bar of how close she is. Tap it to hear how many pearls to go. */
+  private goalObjs: Phaser.GameObjects.GameObject[] = [];
+
+  /** "Saving for": the goal item, how many pearls she still needs, and a bar. Tap it to see more or stop saving. */
   private goalChip(): void {
+    for (const o of this.goalObjs) o.destroy();
+    this.goalObjs = [];
     const goal = goalInfo(state.goal, state);
     if (!goal) return;
     const have = Math.min(state.pearls, goal.price);
     const ready = state.pearls >= goal.price;
-    const c = this.add.container(52, 36).setDepth(40).setScrollFactor(0);
-    c.add(panel(this, 92, 24, ready ? 0x2b9a5a : 0x14507a, ready ? 0x5fd18d : 0x3a86b8, 0x0b3050));
-    c.add(this.add.image(-34, 0, goal.tex).setScale(fitScale(this, goal.tex, 18, 18, 1.4, 0.3)));
-    const bw = 56;
-    c.add(this.add.rectangle(10, 4, bw, 6, 0x0b1730));
-    if (have > 0) c.add(this.add.rectangle(10 - bw / 2 + (bw * have) / goal.price / 2, 4, (bw * have) / goal.price, 4, ready ? 0x7dffa0 : 0xffd34d));
-    c.add(pixelText(this, ready ? 'GO SHOP!' : 'SAVING', 10, -6, 1, 0xffffff));
-    c.setSize(92, 24).setInteractive({ useHandCursor: true });
+    const c = this.add.container(58, 38).setDepth(40).setScrollFactor(0);
+    this.goalObjs.push(c);
+    c.add(panel(this, 104, 26, ready ? 0x2b9a5a : 0x14507a, ready ? 0x5fd18d : 0x3a86b8, 0x0b3050));
+    c.add(this.add.image(-40, 0, goal.tex).setScale(fitScale(this, goal.tex, 18, 18, 1.4, 0.3)));
+    const bw = 66;
+    c.add(this.add.rectangle(8, 6, bw, 6, 0x0b1730));
+    if (have > 0) c.add(this.add.rectangle(8 - bw / 2 + (bw * have) / goal.price / 2, 6, (bw * have) / goal.price, 4, ready ? 0x7dffa0 : 0xffd34d));
+    c.add(pixelText(this, ready ? 'GO SHOP!' : `NEED ${pearlsToGo(goal, state.pearls)} MORE`, 8, -5, 1, 0xffffff));
+    c.setSize(104, 26).setInteractive({ useHandCursor: true });
     c.on('pointerup', () => {
       audio.tap();
-      audio.speak(ready ? `You have enough for the ${goal.name}! Go to the shop!` : `You are saving for the ${goal.name}. ${pearlsToGo(goal, state.pearls)} more pearls to go!`);
+      this.goalDetails(goal.name, goal.price, goal.tex);
     });
     if (ready) this.tweens.add({ targets: c, scale: 1.06, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+  }
+
+  /** Bigger view of the goal, with a way to stop saving for it. */
+  private goalDetails(name: string, price: number, tex: string): void {
+    const objs: Phaser.GameObjects.GameObject[] = [];
+    const keep = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+      objs.push(o);
+      return o;
+    };
+    const close = (): void => objs.forEach((o) => o.destroy());
+    const need = Math.max(0, price - state.pearls);
+    keep(this.add.rectangle(W / 2, 120, W, 240, 0x07182c, 0.92).setDepth(100).setScrollFactor(0)).setInteractive();
+    keep(pixelText(this, `SAVING FOR ${name}`, W / 2, 28, 2, 0xffffff)).setDepth(101).setScrollFactor(0);
+    keep(this.add.image(W / 2, 84, tex).setScale(fitScale(this, tex, 70, 50, 3, 1.2)).setDepth(101).setScrollFactor(0));
+    const n = Math.min(price, 20);
+    const perRow = n <= 10 ? n : 10;
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / perRow);
+      const inRow = Math.min(perRow, n - row * perRow);
+      const pearl = keep(this.add.image(W / 2 + ((i % perRow) - (inRow - 1) / 2) * 16, 126 + row * 14, 'pearl').setScale(1.4).setDepth(101).setScrollFactor(0));
+      if (i >= state.pearls) pearl.setTint(0x25405f).setAlpha(0.6);
+    }
+    keep(pixelText(this, need > 0 ? `YOU NEED ${need} MORE` : 'YOU HAVE ENOUGH! GO SHOP!', W / 2, 172, 2, 0xffe14a)).setDepth(101).setScrollFactor(0);
+    const btn = (x: number, w: number, label: string, fill: number, hi: number, lo: number, act: () => void): void => {
+      const b = keep(this.add.container(x, 212).setDepth(105).setScrollFactor(0));
+      b.add(panel(this, w, 24, fill, hi, lo));
+      b.add(pixelText(this, label, 0, 0, 2, 0xffffff));
+      b.setSize(w, 24).setInteractive({ useHandCursor: true });
+      b.on('pointerup', () => {
+        audio.tap();
+        act();
+      });
+    };
+    btn(W / 2 - 40, 130, 'KEEP SAVING', 0x2b9a5a, 0x5fd18d, 0x186a3a, close);
+    btn(W - 52, 88, 'STOP SAVING', 0xb5532a, 0xe88a5a, 0x7a3418, () => {
+      state.goal = '';
+      save();
+      close();
+      this.goalChip();
+      audio.speak(`OK, you are not saving for the ${name}.`);
+    });
+    audio.speak(need > 0 ? `You are saving for the ${name}. You need ${need} more pearls.` : `You have enough for the ${name}! Go to the shop!`);
   }
 
   /** Feeding is limited: returns false (and says so) once the fish are full, until the next dive. */

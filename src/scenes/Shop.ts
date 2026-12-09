@@ -229,7 +229,8 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     if (state.pearls < p.price) {
-      this.saveFor('paint', id, `${p.name} paint`, p.price);
+      audio.wrong();
+      this.openWish('paint', id, `${p.name} paint`, p.price, 'ico_paint');
       return;
     }
     const tex = this.paintTarget === 'sub' ? paintedKey(this, 'sub', id, 'sub') : paintedKey(this, decorById(this.paintTarget).tex, id, 'decor');
@@ -326,7 +327,8 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     if (state.pearls < o.price) {
-      this.saveFor('outfit', id, o.name, o.price);
+      audio.wrong();
+      this.openWish('outfit', id, o.name, o.price, o.tex);
       return;
     }
     const fishIdx = this.fishSel;
@@ -350,7 +352,8 @@ export class ShopScene extends Phaser.Scene {
     }
     if (state.pearls < def.price) {
       this.tweens.add({ targets: item, x: item.x + 4, duration: 60, yoyo: true, repeat: 3 });
-      this.saveFor('decor', def.id, def.name, def.price);
+      audio.wrong();
+      this.openWish('decor', def.id, def.name, def.price, def.tex);
       return;
     }
     this.offer({
@@ -478,12 +481,59 @@ export class ShopScene extends Phaser.Scene {
 
   // -------------------------------------------------------------- saving goal
 
-  /** She wants something she cannot afford yet: make it her goal, and say how far away it is. */
-  private saveFor(kind: GoalKind, id: string, name: string, price: number): void {
-    audio.wrong();
-    state.goal = goalKey(kind, id);
-    save();
-    this.crabSays(`${name} costs ${numWord(price)}. You need ${numWord(price - state.pearls)} more. Let's save up for it!`);
+  /** Row of pearls for a price: the ones she has are bright, the ones she still needs are dim. */
+  private pearlRow(keep: <T extends Phaser.GameObjects.GameObject>(o: T) => T, y: number, price: number): void {
+    const n = Math.min(price, 20);
+    const perRow = n <= 10 ? n : 10;
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / perRow);
+      const inRow = Math.min(perRow, n - row * perRow);
+      const pearl = keep(this.add.image(W / 2 + ((i % perRow) - (inRow - 1) / 2) * 16, y + row * 14, 'pearl').setScale(1.4).setDepth(101));
+      if (i >= state.pearls) pearl.setTint(0x25405f).setAlpha(0.6);
+    }
+  }
+
+  /** She wants something she cannot afford yet: show how far away it is, and let her choose to save for it (or stop). */
+  private openWish(kind: GoalKind, id: string, name: string, price: number, tex: string): void {
+    this.busy = true;
+    this.completing = false;
+    const myId = ++this.buyId;
+    const keep = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+      this.overlay.push(o);
+      return o;
+    };
+    const key = goalKey(kind, id);
+    const need = price - state.pearls;
+    keep(this.add.rectangle(W / 2, 120, W, 240, 0x07182c, 0.92).setDepth(100)).setInteractive();
+    keep(pixelText(this, name, W / 2, 24, 2, 0xffffff)).setDepth(101);
+    keep(this.add.image(W / 2, 80, tex).setScale(fitScale(this, tex, 70, 50, 3, 1.2)).setDepth(101));
+    this.pearlRow(keep, 120, price);
+    keep(pixelText(this, `IT COSTS ${price}. YOU HAVE ${state.pearls}.`, W / 2, 160, 1, 0xbfe3ff)).setDepth(101);
+    keep(pixelText(this, `YOU NEED ${need} MORE`, W / 2, 178, 2, 0xffe14a)).setDepth(101);
+
+    const back = keep(this.add.container(38, 218).setDepth(105));
+    back.add(panel(this, 62, 22, 0x6b4a99, 0x8a68b8, 0x3b2557));
+    back.add(pixelText(this, 'BACK', 0, 0, 2, 0xffffff));
+    back.setSize(62, 22).setInteractive({ useHandCursor: true });
+    back.on('pointerup', () => {
+      if (myId !== this.buyId) return;
+      audio.tap();
+      this.closeBuy();
+    });
+    const saving = state.goal === key;
+    const main = keep(this.add.container(W - 84, 218).setDepth(105));
+    main.add(panel(this, 140, 22, saving ? 0xb5532a : 0x2b9a5a, saving ? 0xe88a5a : 0x5fd18d, saving ? 0x7a3418 : 0x186a3a));
+    main.add(pixelText(this, saving ? 'STOP SAVING' : 'SAVE FOR THIS', 0, 0, 2, 0xffffff));
+    main.setSize(140, 22).setInteractive({ useHandCursor: true });
+    main.on('pointerup', () => {
+      if (myId !== this.buyId) return;
+      audio.tap();
+      state.goal = saving ? '' : key;
+      save();
+      this.closeBuy();
+      this.crabSays(saving ? `OK, you are not saving for the ${name}.` : `You are saving for the ${name}! You need ${numWord(need)} more. Let's go diving!`);
+    });
+    this.crabSays(`The ${name} costs ${numWord(price)}. You have ${numWord(state.pearls)}. You need ${numWord(need)} more.`);
   }
 
   /** Every purchase goes through here: if it would set back her goal, ask "still want it?" first. */
@@ -506,14 +556,7 @@ export class ShopScene extends Phaser.Scene {
     // the goal, and how many pearls she has toward it (filled) versus still needs (empty)
     keep(this.add.image(W / 2, 92, goalTex).setScale(fitScale(this, goalTex, 70, 50, 3, 1.2)).setDepth(101));
     keep(pixelText(this, `SAVING FOR ${goalName}`, W / 2, 110, 1, 0xffd34d)).setDepth(101);
-    const n = Math.min(goalPrice, 20);
-    const perRow = n <= 10 ? n : 10;
-    for (let i = 0; i < n; i++) {
-      const row = Math.floor(i / perRow);
-      const inRow = Math.min(perRow, n - row * perRow);
-      const pearl = keep(this.add.image(W / 2 + ((i % perRow) - (inRow - 1) / 2) * 16, 128 + row * 14, 'pearl').setScale(1.4).setDepth(101));
-      if (i >= state.pearls) pearl.setTint(0x25405f).setAlpha(0.6);
-    }
+    this.pearlRow(keep, 128, goalPrice);
     const left = state.pearls - sale.price;
     keep(pixelText(this, `IF YOU BUY ${sale.name} YOU WILL HAVE ${left}`, W / 2, 166, 1, 0xffb08a)).setDepth(101);
 
