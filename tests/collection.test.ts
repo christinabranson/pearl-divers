@@ -23,7 +23,7 @@ describe('collection', () => {
     let hits = 0;
     const n = 4000;
     for (let i = 0; i < n; i++) if (pickCatch(found, rng).id === 'whaleshark') hits++;
-    // the one missing legendary should show up far more often than its base share (~0.2% with 40 species)
+    // the one missing legendary should show up far more often than its base share (~0.2% with 50 species)
     expect(hits / n).toBeGreaterThan(0.02);
   });
 
@@ -39,7 +39,7 @@ describe('collection', () => {
     expect(isNewCatch('clownfish', ['bluetang'])).toBe(true);
     expect(isNewCatch('clownfish', ['clownfish'])).toBe(false);
     expect(foundCount(['clownfish', 'blue', 'red'])).toBe(1); // legacy fish do not count
-    expect(TOTAL_SPECIES).toBe(40);
+    expect(TOTAL_SPECIES).toBe(50);
   });
 
   it('pays more pearls for rarer repeats', () => {

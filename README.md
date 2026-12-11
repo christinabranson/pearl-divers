@@ -31,8 +31,8 @@ iPad/Mac, Natural voices in Edge) makes the biggest difference.
    what comes next (color patterns *and* shape patterns) · which one is different?
    Wrong taps never cost anything; after two misses the right answer glows.
    Every round is read aloud (browser speech); the speaker button repeats it.
-2. **Catch** – a cut scene where the sub vacuums up a fish. There are 40 species
-   (clownfish to whale shark, rarer ones turn up less often). A species she has not
+2. **Catch** – a cut scene where the sub vacuums up a fish. There are 50 species
+   (clownfish to blue whale, rarer ones turn up less often). A species she has not
    found yet joins the tank with a name and a letter; a repeat pays pearls instead
    (3 for common up to 10 for legendary). The odds favor species still missing.
 3. **Tank** – tap water to feed, tap a fish to hear its name, drag decorations.

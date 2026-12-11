@@ -74,6 +74,17 @@ export const SPECIES: Species[] = [
   sp('orca', 'orca', 'O', 'epic', 'swim', 1.2),
   sp('bluewhale', 'blue whale', 'B', 'legendary', 'swim', 0.5),
   sp('seadragon', 'sea dragon', 'S', 'legendary', 'swim', 0.6),
+  // round three
+  sp('parrotfish', 'parrotfish', 'P', 'common', 'swim', 1),
+  sp('hermitcrab', 'hermit crab', 'H', 'common', 'sand', 0.7),
+  sp('starfish', 'starfish', 'S', 'uncommon', 'sand', 0.5),
+  sp('boxfish', 'boxfish', 'B', 'uncommon', 'swim', 0.8),
+  sp('seal', 'seal', 'S', 'rare', 'swim', 1.1),
+  sp('manatee', 'manatee', 'M', 'rare', 'swim', 0.5),
+  sp('axolotl', 'axolotl', 'A', 'rare', 'sand', 0.6),
+  sp('mantisshrimp', 'mantis shrimp', 'M', 'epic', 'sand', 0.9),
+  sp('greatwhite', 'great white shark', 'G', 'epic', 'swim', 1.2),
+  sp('humpback', 'humpback whale', 'H', 'legendary', 'swim', 0.5),
 ];
 
 /** The first eight fish. No longer caught, but still drawn if they are in a saved tank. */
