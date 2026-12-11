@@ -170,7 +170,7 @@ function eel(): Grid {
   g.ell(hx - 2, hy, 4, 3.2, () => '#2e9858'); eye(g, Math.trunc(hx - 4), Math.trunc(hy - 2)); g.put(hx - 6, hy + 1, '#fff');
   return g.toGrid();
 }
-function shark(body = '#7d8fa6', top = '#5f7390', hammer = false, spots = false, w = 24, h = 7): Grid {
+function shark(body = '#7d8fa6', top = '#5f7390', hammer = false, spots = false, w = 24, h = 7, stripes = false): Grid {
   const g = new Pix(); const cy = 14;
   poly(g, [[0, cy - 9], [5, cy - 1], [3, cy], [5, cy + 1], [0, cy + 7]], top);
   g.ell(8 + w / 2, cy, w / 2, h, (_x, y) => (y < cy - h * 0.3 ? top : y > cy + h * 0.35 ? '#eef3f8' : body));
@@ -181,6 +181,9 @@ function shark(body = '#7d8fa6', top = '#5f7390', hammer = false, spots = false,
     for (let x = 10; x < 8 + w; x += 4) for (let y = cy - h + 2; y < cy + h - 1; y += 4) {
       if ((x + y) % 8 === 0 && g.has(x, y)) { g.put(x, y, '#f4f8ff'); g.put(x + 1, y, '#f4f8ff'); }
     }
+  }
+  if (stripes) {
+    for (let x = 12; x < 8 + w - 5; x += 4) for (let y = cy - h; y < cy + 1; y++) if (g.has(x, y) && y % 3 !== 0) g.put(x, y, '#3f5170');
   }
   if (hammer) {
     const hx = 8 + w - 1;
@@ -584,6 +587,179 @@ function humpback(): Grid {
   eye(g, 36, cy - 1); g.put(38, cy + 3, NAVY); g.put(39, cy + 3, NAVY); return g.toGrid();
 }
 
+// ---------------------------------------------------------------- round four
+function neontetra(): Grid {
+  const g = new Pix(); const cy = 9; tail(g, 4, cy, 4, '#d8e8f0', true);
+  g.ell(13, cy, 9, 4.8, (x, y) => (y > cy + 0.5 && x < 14 ? '#ff3a4a' : y > cy + 0.5 ? '#f4f8ff' : '#4a6a8a'));
+  for (let x = 6; x < 21; x++) { if (g.has(x, cy - 1)) g.put(x, cy - 1, '#38f0ff'); if (g.has(x, cy)) g.put(x, cy, '#2ac0ff'); }
+  finTop(g, 11, cy - 5, 5, 2, '#9ab8d0'); eye(g, 18, cy - 4); return g.toGrid();
+}
+function seasnail(): Grid {
+  const g = new Pix(); const cy = 12;
+  g.ell(14, cy + 7, 12, 2.8, sh('#f4d8b0', '#e8c090', '#c89a68', cy + 7, 2.8));
+  g.ell(12, cy - 2, 8.5, 8.5, (x, y) => {
+    const a = Math.atan2(y - (cy - 2), x - 12); const r = Math.hypot(x - 12, y - (cy - 2));
+    return Math.floor((a / Math.PI) * 2 + r * 0.55) % 2 ? '#fff0d0' : '#ff9a5a';
+  });
+  g.ell(26, cy + 5, 3, 3.2, () => '#e8c090'); line(g, 26, cy + 3, 25, cy - 2, '#e8c090'); line(g, 28, cy + 3, 30, cy - 2, '#e8c090');
+  g.put(25, cy - 3, NAVY); g.put(30, cy - 3, NAVY); g.put(27, cy + 6, NAVY); return g.toGrid();
+}
+function cuttlefish(): Grid {
+  const g = new Pix(); const cy = 11;
+  g.ell(14, cy, 11, 6.5, sh('#b89ad0', '#9a78bc', '#6e4f94', cy, 6.5));
+  for (let x = 4; x < 25; x++) { g.put(x, cy - 7 + (x % 2), '#d8c0ec'); g.put(x, cy + 7 - (x % 2), '#d8c0ec'); }
+  for (const [x, y] of [[8, cy - 2], [12, cy - 3], [16, cy - 1], [11, cy + 1], [19, cy - 3], [15, cy + 3]]) { g.put(x, y, '#f4e8ff'); g.put(x + 1, y, '#f4e8ff'); }
+  for (let i = 0; i < 5; i++) line(g, 24, cy - 3 + i * 1.5, 31 + (i % 2) * 2, cy - 4 + i * 2, '#8a68ac');
+  eye(g, 21, cy - 3, true); return g.toGrid();
+}
+function trumpetfish(): Grid {
+  const g = new Pix(); const cy = 8; tail(g, 2, cy, 4, '#f0b020');
+  g.ell(18, cy, 16, 3.4, sh('#d8e870', '#b8cf40', '#8aa020', cy, 3.4));
+  for (let x = 8; x < 32; x += 5) { g.put(x, cy - 2, '#6a8010'); g.put(x, cy - 1, '#6a8010'); }
+  line(g, 33, cy, 41, cy, '#98b030', 2); g.ell(42, cy, 1.4, 1.4, () => '#e8f090');
+  finTop(g, 14, cy - 3, 8, 2, '#f0b020'); poly(g, [[16, cy + 3], [14, cy + 6], [19, cy + 3]], '#f0b020');
+  eye(g, 28, cy - 2); return g.toGrid();
+}
+function cowfish(): Grid {
+  const g = new Pix(); const cy = 11; tail(g, 5, cy, 3, '#e8e0b0');
+  for (let y = cy - 7; y <= cy + 7; y++) for (let x = 6; x <= 22; x++) {
+    const cut = (x < 8 || x > 20) && (y < cy - 5 || y > cy + 5);
+    if (!cut) g.put(x, y, y < cy - 3 ? '#fffbe8' : y > cy + 4 ? '#e8e0b8' : '#f8f2d0');
+  }
+  for (const [x, y] of [[9, cy - 4], [13, cy - 3], [17, cy - 4], [11, cy], [15, cy + 1], [19, cy], [9, cy + 4], [13, cy + 4], [17, cy + 4]]) {
+    g.put(x, y, '#2a9ae8'); g.put(x + 1, y, '#2a9ae8');
+  }
+  poly(g, [[19, cy - 7], [21, cy - 11], [22, cy - 6]], '#e8e0b0'); poly(g, [[12, cy + 7], [10, cy + 11], [16, cy + 7]], '#e8e0b0');
+  eye(g, 18, cy - 5); g.ell(23, cy + 2, 1.6, 1.4, () => '#c8b878'); return g.toGrid();
+}
+function blobfish(): Grid {
+  const g = new Pix(); const cy = 12;
+  poly(g, [[4, cy - 2], [-1, cy - 5], [-2, cy + 2], [4, cy + 4]], '#f0a8b0');
+  g.ell(14, cy, 12, 9, sh('#ffd0d4', '#f8b4bc', '#e898a4', cy, 9));
+  g.ell(26, cy + 3, 5, 5.5, () => '#f4a8b2');
+  g.put(25, cy + 1, '#c8707e'); g.put(28, cy + 1, '#c8707e');
+  g.put(19, cy + 8, NAVY); for (let x = 20; x < 27; x++) g.put(x, cy + 7, NAVY); g.put(27, cy + 8, NAVY);
+  eye(g, 18, cy - 3); eye(g, 24, cy - 3); return g.toGrid();
+}
+function walrus(): Grid {
+  const g = new Pix(); const cy = 12;
+  poly(g, [[8, cy + 3], [-2, cy - 1], [-4, cy + 6], [0, cy + 8], [8, cy + 7]], '#7a5a40');
+  g.ell(15, cy, 12, 8.5, sh('#a07a58', '#8a6444', '#6a4a32', cy, 8.5));
+  g.ell(28, cy - 1, 6, 6, () => '#98704e'); g.ell(31, cy + 2, 4.4, 3.4, () => '#d8b890');
+  for (const [x, y] of [[10, cy - 3], [14, cy - 5], [18, cy - 3], [12, cy], [20, cy + 1]]) g.put(x, y, '#6a4a32');
+  for (const dy of [0, 3]) line(g, 30 + dy, cy + 4, 30 + dy, cy + 10, '#fffbe8', 1);
+  for (const [x, y] of [[32, cy], [34, cy + 1], [33, cy + 3]]) g.put(x, y, '#5a3a24');
+  g.ell(20, cy + 7, 4, 2, () => '#6a4a32'); eye(g, 27, cy - 4); return g.toGrid();
+}
+function frogfish(): Grid {
+  const g = new Pix(); const cy = 14;
+  g.ell(14, cy, 11, 8.5, (x, y) => ((x * 7 + y * 3) % 11 < 4 ? '#e89a38' : (x + y * 5) % 9 < 3 ? '#b8601c' : '#f0b858'));
+  line(g, 20, cy - 8, 24, cy - 15, '#b8601c'); line(g, 24, cy - 15, 29, cy - 13, '#b8601c');
+  g.ell(30, cy - 12, 2.4, 2.4, () => '#ff5a5a'); g.put(30, cy - 12, '#fff');
+  line(g, 20, cy + 1, 29, cy + 1, '#7a3a10'); g.put(29, cy + 2, '#7a3a10');
+  poly(g, [[8, cy + 6], [4, cy + 11], [11, cy + 9]], '#d8802c'); poly(g, [[17, cy + 7], [15, cy + 12], [22, cy + 9]], '#d8802c');
+  poly(g, [[2, cy], [-2, cy - 1], [-2, cy + 3]], '#d8802c'); eye(g, 22, cy - 4); return g.toGrid();
+}
+function beluga(): Grid {
+  const g = new Pix(); const cy = 14;
+  poly(g, [[6, cy], [-4, cy - 7], [-1, cy], [-4, cy + 7]], '#dce8f4');
+  g.ell(20, cy, 16, 8, sh('#f8fcff', '#e8f0f8', '#b8cce0', cy, 8));
+  g.ell(34, cy - 1, 6, 6.6, () => '#f2f8fc');
+  g.ell(38, cy + 2, 3, 2.6, () => '#e0eaf4');
+  poly(g, [[19, cy + 6], [23, cy + 12], [27, cy + 6]], '#c8d8e8');
+  for (let x = 36; x < 41; x++) g.put(x, cy + 4, '#8aa0b8'); g.put(41, cy + 3, '#8aa0b8');
+  eye(g, 35, cy - 2); return g.toGrid();
+}
+function oarfish(): Grid {
+  const g = new Pix(); const cy = 8;
+  poly(g, [[4, cy - 1], [-4, cy - 2], [-4, cy + 3], [4, cy + 3]], '#ff4a5a');
+  g.ell(28, cy, 26, 4.2, sh('#f4f8ff', '#d4dce6', '#a8b4c4', cy, 4.2));
+  for (let x = 6; x < 52; x += 2) { g.put(x, cy - 5, '#ff4a5a'); g.put(x, cy - 6 - (x % 4 === 0 ? 1 : 0), '#ff4a5a'); }
+  for (let i = 0; i < 3; i++) line(g, 50 - i * 2, cy - 5, 55 + i, cy - 12 + i * 2, '#ff4a5a');
+  for (let x = 12; x < 48; x += 7) for (let y = cy - 2; y < cy + 3; y += 2) g.put(x, y, '#8a98ac');
+  g.ell(55, cy + 1, 2.4, 2.6, () => '#d4dce6'); g.put(57, cy + 3, NAVY); eye(g, 51, cy - 2, true); return g.toGrid();
+}
+// ---------------------------------------------------------------- round five
+function guppy(): Grid {
+  const g = new Pix(); const cy = 11;
+  for (let k = 0; k < 10; k++) for (let y = -k; y <= k; y++) g.put(10 - k, cy + y, k % 3 === 0 ? '#ff5aa0' : k % 3 === 1 ? '#ff9a30' : '#38b8ff');
+  g.ell(18, cy, 7, 4.6, sh('#d8f0ff', '#a8d4f0', '#7aa8d0', cy, 4.6));
+  for (const [x, y] of [[16, cy], [19, cy - 1], [21, cy + 1]]) { g.put(x, y, '#ff5aa0'); g.put(x + 1, y, '#ff9a30'); }
+  finTop(g, 17, cy - 5, 5, 2, '#ff9a30'); eye(g, 22, cy - 3); return g.toGrid();
+}
+function mudskipper(): Grid {
+  const g = new Pix(); const cy = 12;
+  g.ell(16, cy, 11, 5, sh('#a8a070', '#8a8458', '#6a6440', cy, 5));
+  for (let x = 9; x < 20; x++) { g.put(x, cy - 6 - (x % 3 === 0 ? 1 : 0), '#6a9ad0'); g.put(x, cy - 5, '#7a7448'); }
+  for (const [x, y] of [[10, cy - 1], [14, cy], [18, cy - 2], [12, cy + 2], [16, cy + 2]]) g.put(x, y, '#38b8e8');
+  poly(g, [[4, cy], [-2, cy - 3], [-2, cy + 3]], '#7a7448');
+  line(g, 22, cy + 4, 24, cy + 8, '#8a8458', 2); line(g, 24, cy + 8, 27, cy + 8, '#8a8458', 2);
+  g.ell(25, cy - 7, 1.4, 1.4, () => '#ffe9a0'); g.ell(21, cy - 7, 1.4, 1.4, () => '#ffe9a0'); g.put(25, cy - 7, NAVY); g.put(21, cy - 7, NAVY);
+  g.ell(26, cy + 1, 2.6, 2.4, () => '#8a8458'); return g.toGrid();
+}
+function salmon(): Grid {
+  const g = new Pix(); const cy = 11; tail(g, 3, cy, 6, '#8a7a88', true);
+  g.ell(17, cy, 13, 6.2, (_x, y) => (y < cy - 2 ? '#6a7a8c' : y > cy + 3 ? '#f4c0b0' : '#c8d0d8'));
+  for (const [x, y] of [[9, cy - 3], [13, cy - 4], [17, cy - 3], [21, cy - 2], [11, cy - 1], [15, cy - 1], [19, cy]]) g.put(x, y, '#3a4452');
+  finTop(g, 14, cy - 6, 7, 2, '#8a7a88'); poly(g, [[14, cy + 5], [11, cy + 9], [18, cy + 6]], '#f4a898');
+  g.put(28, cy + 1, '#e8908c'); eye(g, 24, cy - 3); return g.toGrid();
+}
+function moonjelly(): Grid {
+  const g = new Pix(); const cy = 8;
+  g.ell(12, cy, 10, 7.5, (_x, y) => (y < cy - 3 ? '#f4faff' : y < cy + 2 ? '#d8ecfa' : '#b8d8f0'));
+  for (let y = cy + 1; y < cy + 8; y++) for (let x = 2; x < 23; x++) if (g.has(x, y) && y > cy + 4) g.p.delete(`${x},${y}`);
+  for (let x = 2; x < 23; x++) if (g.has(x, cy + 4)) g.put(x, cy + 4, '#b8d8f0');
+  for (const [x, y] of [[8, cy - 1], [16, cy - 1], [10, cy + 2], [14, cy + 2]]) { g.ell(x, y, 1.9, 1.6, () => '#c8a0e8'); }
+  for (let x = 4; x < 21; x += 2) for (let k = 0; k < 4; k++) g.put(x + (k % 2), cy + 5 + k, '#e8f4ff');
+  [7, 12, 17].forEach((x, i) => { for (let k = 0; k < 8; k++) g.put(x + Math.sin(k / 1.5 + i) * 1.2, cy + 8 + k, k % 2 ? '#d8ecfa' : '#f4faff'); });
+  g.put(9, cy - 4, '#fff'); g.put(10, cy - 4, '#fff'); g.put(9, cy + 3, NAVY); g.put(15, cy + 3, NAVY);
+  g.outline('#6a98c4'); return g.toGrid();
+}
+function flyingfish(): Grid {
+  const g = new Pix(); const cy = 12; poly(g, [[5, cy], [-3, cy - 4], [-1, cy], [-3, cy + 8], [5, cy + 3]], '#4a78b8');
+  g.ell(16, cy, 12, 4.6, sh('#2a5aa8', '#7aa8d8', '#e8f0f8', cy, 4.6));
+  poly(g, [[12, cy - 3], [17, cy - 12], [28, cy - 9], [22, cy - 3]], '#b8d8f4');
+  poly(g, [[12, cy - 3], [8, cy - 9], [14, cy - 4]], '#b8d8f4');
+  for (let i = 0; i < 4; i++) line(g, 14, cy - 3, 19 + i * 3, cy - 10 + (i > 2 ? 1 : 0), '#7aa8d8');
+  poly(g, [[14, cy + 4], [18, cy + 9], [22, cy + 4]], '#b8d8f4'); eye(g, 24, cy - 3); return g.toGrid();
+}
+function discus(): Grid {
+  const g = new Pix(); const cy = 13; tail(g, 5, cy, 3, '#ff9a30');
+  g.ell(14, cy, 9.6, 9.6, (x, y) => ((x + (y >> 1)) % 4 < 2 ? '#ff9a30' : (x % 4 === 0 ? '#38c8d8' : '#ffc060')));
+  for (let x = 8; x < 21; x += 4) for (let y = cy - 9; y < cy + 10; y++) if (g.has(x, y) && y % 3 === 0) g.put(x, y, '#d8501a');
+  finTop(g, 14, cy - 9, 14, 3, '#38c8d8'); poly(g, [[8, cy + 9], [14, cy + 13], [20, cy + 9]], '#38c8d8');
+  g.put(21, cy - 2, '#ff3a3a'); g.put(22, cy - 2, '#ff3a3a'); g.put(21, cy - 1, NAVY); g.put(22, cy - 1, NAVY);
+  g.put(23, cy + 3, '#d8501a'); g.put(24, cy + 3, '#d8501a'); return g.toGrid();
+}
+function stonefish(): Grid {
+  const g = new Pix(); const cy = 13;
+  g.ell(14, cy, 11, 7.5, (x, y) => ((x * 5 + y * 3) % 7 < 2 ? '#7a6a58' : (x + y * 2) % 5 < 2 ? '#a89478' : '#8a7860'));
+  for (let x = 6; x < 22; x += 2) poly(g, [[x, cy - 6], [x + 1, cy - 11 + (x % 4)], [x + 2, cy - 6]], '#5a4a3a');
+  for (const [x, y] of [[9, cy - 2], [13, cy + 1], [18, cy - 3], [11, cy + 3]]) g.ell(x, y, 1.6, 1.4, () => '#c8b490');
+  poly(g, [[3, cy], [-2, cy - 3], [-2, cy + 3]], '#6a5a48'); poly(g, [[12, cy + 6], [9, cy + 10], [17, cy + 7]], '#6a5a48');
+  line(g, 20, cy + 3, 26, cy + 1, NAVY); eye(g, 21, cy - 3); return g.toGrid();
+}
+function sawfish(): Grid {
+  const g = new Pix(); const cy = 11; tail(g, 3, cy, 5, '#7a7a68', true);
+  g.ell(14, cy, 12, 5.2, sh('#8a8a76', '#a6a690', '#d8d8c8', cy, 5.2));
+  poly(g, [[12, cy - 4], [15, cy - 11], [19, cy - 4]], '#7a7a68'); poly(g, [[14, cy + 4], [10, cy + 10], [19, cy + 5]], '#7a7a68');
+  for (let x = 26; x < 40; x++) for (let y = cy - 1; y <= cy + 1; y++) g.put(x, y, '#c8c8b4');
+  for (let x = 28; x < 40; x += 3) { g.put(x, cy - 2, '#fff'); g.put(x, cy - 3, '#fff'); g.put(x, cy + 2, '#fff'); g.put(x, cy + 3, '#fff'); }
+  eye(g, 22, cy - 3); return g.toGrid();
+}
+function giantsquid(): Grid {
+  const g = new Pix(); const cy = 14;
+  poly(g, [[8, cy], [0, cy - 9], [-6, cy], [0, cy + 9]], '#a0262e');
+  g.ell(16, cy, 14, 6, sh('#f08a8a', '#d8505a', '#a0262e', cy, 6));
+  for (const [x, y] of [[10, cy - 2], [15, cy - 3], [20, cy - 1], [13, cy + 1], [18, cy + 2]]) g.put(x, y, '#8a1a28');
+  g.ell(31, cy, 5, 5, () => '#d8505a');
+  for (let i = 0; i < 6; i++) line(g, 34, cy - 3 + i * 1.2, 44 + (i % 2) * 2, cy - 5 + i * 2, '#b83a46', 1);
+  line(g, 34, cy - 1, 50, cy - 9, '#b83a46'); g.ell(52, cy - 10, 2.2, 1.8, () => '#f08a8a');
+  line(g, 34, cy + 1, 50, cy + 9, '#b83a46'); g.ell(52, cy + 10, 2.2, 1.8, () => '#f08a8a');
+  g.ell(30, cy - 1, 3.2, 3.2, () => '#fff8d0'); g.put(30, cy - 1, NAVY); g.put(31, cy - 1, NAVY); g.put(30, cy, NAVY); g.put(31, cy, NAVY);
+  return g.toGrid();
+}
+
 export const FISH_ART: Record<string, () => Grid> = {
   clownfish: clown,
   bluetang: () => tang('#2a6bf2', '#6f9bff', '#1b46a8', '#ffd34d'),
@@ -635,6 +811,10 @@ export const FISH_ART: Record<string, () => Grid> = {
   mantisshrimp,
   greatwhite: () => shark('#9aa6b4', '#6f7c8c', false, false, 28, 8),
   humpback,
+  neontetra, seasnail, cuttlefish, trumpetfish, cowfish, blobfish, walrus, frogfish, beluga, oarfish,
+  guppy, mudskipper, salmon, moonjelly, flyingfish, discus, stonefish, sawfish,
+  tigershark: () => shark('#8a9aa8', '#5a6e82', false, false, 30, 8, true),
+  giantsquid,
 };
 
 // --------------------------------------------------------------- decor

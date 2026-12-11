@@ -85,6 +85,28 @@ export const SPECIES: Species[] = [
   sp('mantisshrimp', 'mantis shrimp', 'M', 'epic', 'sand', 0.9),
   sp('greatwhite', 'great white shark', 'G', 'epic', 'swim', 1.2),
   sp('humpback', 'humpback whale', 'H', 'legendary', 'swim', 0.5),
+  // round four
+  sp('neontetra', 'neon tetra', 'N', 'common', 'swim', 1.2),
+  sp('seasnail', 'sea snail', 'S', 'common', 'sand', 0.5),
+  sp('cuttlefish', 'cuttlefish', 'C', 'uncommon', 'swim', 0.8),
+  sp('trumpetfish', 'trumpetfish', 'T', 'uncommon', 'swim', 0.9),
+  sp('cowfish', 'cowfish', 'C', 'uncommon', 'swim', 0.8),
+  sp('blobfish', 'blobfish', 'B', 'rare', 'swim', 0.5),
+  sp('walrus', 'walrus', 'W', 'rare', 'swim', 0.7),
+  sp('frogfish', 'frogfish', 'F', 'rare', 'sand', 0.5),
+  sp('beluga', 'beluga whale', 'B', 'epic', 'swim', 0.8),
+  sp('oarfish', 'oarfish', 'O', 'epic', 'swim', 0.7),
+  // round five
+  sp('guppy', 'guppy', 'G', 'common', 'swim', 1.2),
+  sp('mudskipper', 'mudskipper', 'M', 'common', 'sand', 0.6),
+  sp('salmon', 'salmon', 'S', 'common', 'swim', 1.2),
+  sp('moonjelly', 'moon jelly', 'M', 'uncommon', 'float'),
+  sp('flyingfish', 'flying fish', 'F', 'uncommon', 'swim', 1.4),
+  sp('discus', 'discus fish', 'D', 'uncommon', 'swim', 0.8),
+  sp('stonefish', 'stonefish', 'S', 'rare', 'sand', 0.5),
+  sp('sawfish', 'sawfish', 'S', 'rare', 'swim', 0.9),
+  sp('tigershark', 'tiger shark', 'T', 'epic', 'swim', 1.1),
+  sp('giantsquid', 'giant squid', 'G', 'legendary', 'swim', 0.6),
 ];
 
 /** The first eight fish. No longer caught, but still drawn if they are in a saved tank. */
