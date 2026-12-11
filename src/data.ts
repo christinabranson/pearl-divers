@@ -207,8 +207,16 @@ export const SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'diamond
 
 export const NUM_WORDS = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
 ];
-export const numWord = (n: number): string => NUM_WORDS[n] ?? String(n);
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+/** A number as words, for the voice: "seven", "forty two", "one hundred". */
+export const numWord = (n: number): string => {
+  if (!Number.isInteger(n) || n < 0 || n > 999) return String(n);
+  if (n < 20) return NUM_WORDS[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? ` ${NUM_WORDS[n % 10]}` : '');
+  return `${NUM_WORDS[Math.floor(n / 100)]} hundred` + (n % 100 ? ` ${numWord(n % 100)}` : '');
+};
 
 export const PRAISE = ['Yes!', 'You did it!', 'Great job!', 'Hooray!', 'Wow!', 'Awesome!', 'Super!'];
 export const OOPS = ['Oops, try again!', 'Not that one. Try again!', 'Almost! Try another!'];

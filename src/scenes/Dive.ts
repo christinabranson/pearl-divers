@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { COLORS, COLOR_NAMES, OOPS, PRAISE, SHAPES, SPECIES, W, numWord } from '../data';
 import {
-  makeFreshRound, roundSig, midDiveShift, shiftLevel, planDive, adaptLevel, effectiveLevel, PEARL_EVERY,
-  type Round, type FindRound, type CountRound, type PatternRound, type AddRound,
+  makeFreshRound, roundSig, midDiveShift, shiftLevel, planDive, PEARL_EVERY, fractionWords,
+  type Round, type FindRound, type CountRound, type PatternRound, type AddRound, type SubRound, type MulRound, type DivRound,
+  type FractionRound, type WordRound, type SidesRound,
   type FindColorRound, type FindShapeRound, type OddRound, type CompareRound, type NextNumberRound,
 } from '../rounds';
+import { adaptSkill, setupOf, skillOf, type SkillId } from '../skills';
 import { audio } from '../audio';
 import { FEEDS_PER_DIVE } from '../collection';
 import { planEvent, type EventKind, type EventPlan } from '../eventplan';
@@ -66,7 +68,7 @@ export class DiveScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.plan = planDive(Math.random, state.diveLength);
+    this.plan = planDive(Math.random, state.diveLength, setupOf(state.skills));
     // debug/test hook: force a specific round order (window.__pearlPlan = ['findColor', ...])
     const forced = (window as unknown as { __pearlPlan?: string[] }).__pearlPlan;
     if (forced) this.plan = forced.slice();
@@ -129,7 +131,7 @@ export class DiveScene extends Phaser.Scene {
     const kind = this.plan[this.idx];
     // the second half of a dive responds to how the first half went (see midDiveShift)
     const shift = this.idx >= this.len / 2 ? midDiveShift(this.missesLog.slice(0, this.len / 2)) : 0;
-    const level = shiftLevel(effectiveLevel(state.level, state.difficulty), shift);
+    const level = shiftLevel(state.skills[skillOf(kind as Round['kind'])].level, shift);
     const round = makeFreshRound(kind as Round['kind'], level, recentRounds);
     recentRounds.push(roundSig(round));
     if (recentRounds.length > 14) recentRounds.shift();
@@ -140,7 +142,13 @@ export class DiveScene extends Phaser.Scene {
       case 'count': this.showCount(round); break;
       case 'pattern':
       case 'patternShape': this.showPattern(round); break;
-      case 'add': this.showAdd(round); break;
+      case 'add':
+      case 'sub': this.showAdd(round); break;
+      case 'mul': this.showMul(round); break;
+      case 'div': this.showDiv(round); break;
+      case 'fraction': this.showFraction(round); break;
+      case 'word': this.showWord(round); break;
+      case 'sides': this.showSides(round); break;
       case 'findColor': this.showFindColor(round); break;
       case 'findShape': this.showFindShape(round); break;
       case 'oddOne': this.showOdd(round); break;
@@ -220,10 +228,15 @@ export class DiveScene extends Phaser.Scene {
   }
 
   private finishDive(): void {
-    const next = adaptLevel({ level: state.level, streak: state.streak, struggle: state.struggle }, this.missesLog);
-    state.level = next.level;
-    state.streak = next.streak;
-    state.struggle = next.struggle;
+    if (state.auto) {
+      // each skill moves on its own, from the puzzles it was asked in this dive
+      const bySkill = new Map<SkillId, number[]>();
+      this.plan.forEach((kind, i) => {
+        const id = skillOf(kind as Round['kind']);
+        bySkill.set(id, [...(bySkill.get(id) ?? []), this.missesLog[i] ?? 0]);
+      });
+      for (const [id, misses] of bySkill) state.skills[id] = adaptSkill(state.skills[id], misses);
+    }
     state.dives++;
     state.feedsLeft = FEEDS_PER_DIVE; // hungry again after a dive
     save();
@@ -281,7 +294,7 @@ export class DiveScene extends Phaser.Scene {
     this.tweens.add({ targets: b.obj, x: b.obj.x + 5, duration: 55, yoyo: true, repeat: 3, onComplete: () => (b.obj.x = b.baseX) });
     this.tweens.add({ targets: this.sub, angle: { from: -5, to: 5 }, duration: 80, yoyo: true, repeat: 2, onComplete: () => this.sub.setAngle(0) });
     if (this.misses >= 2) this.hint();
-    if (this.round?.kind === 'add' && this.misses >= 1) this.countFish();
+    if ((this.round?.kind === 'add' || this.round?.kind === 'sub') && this.misses >= 1) this.countFish();
     if (this.round?.kind === 'compare' && this.misses >= 1) this.countGroups();
   }
 
@@ -538,7 +551,15 @@ export class DiveScene extends Phaser.Scene {
     this.say(`${words.join('. ')}. What comes next?`);
   }
 
-  private showAdd(r: AddRound): void {
+  /** Add or take away. Small numbers are drawn as fish; bigger ones are just the sum. */
+  private showAdd(r: AddRound | SubRound): void {
+    const isAdd = r.kind === 'add';
+    const sign = isAdd ? '+' : '-';
+    const word = isAdd ? 'plus' : 'take away';
+    if (r.a > 9 || r.b > 9 || (isAdd && r.a + r.b > 10)) {
+      this.showEquation(`${r.a} ${sign} ${r.b}`, r.answer, r.choices.map(Number), `${numWord(r.a)} ${word} ${numWord(r.b)}. What is the answer?`, `${numWord(r.a)} ${word} ${numWord(r.b)} is ${numWord(r.answer)}!`);
+      return;
+    }
     const sc = 0.78;
     const iw = 23;
     const ih = 16;
@@ -547,11 +568,11 @@ export class DiveScene extends Phaser.Scene {
     const wA = colsA * iw;
     const wB = colsB * iw;
     const gapW = 14;
-    const sign = 15;
-    const total = wA + gapW + sign + gapW + wB + gapW + sign + gapW + sign;
+    const signW = 15;
+    const total = wA + gapW + signW + gapW + wB + gapW + signW + gapW + signW;
     let x = W / 2 - total / 2;
 
-    const place = (n: number, startX: number, key: string) => {
+    const place = (n: number, startX: number, key: string, counted = true) => {
       const rows = Math.min(3, n);
       for (let i = 0; i < n; i++) {
         const col = Math.floor(i / 3);
@@ -562,18 +583,18 @@ export class DiveScene extends Phaser.Scene {
         img.setInteractive(new Phaser.Geom.Rectangle(-4, -4, img.width + 8, img.height + 8), Phaser.Geom.Rectangle.Contains);
         img.on('pointerdown', () => this.countFish());
         this.promptLayer.add(img);
-        this.fishIcons.push(img);
+        if (counted) this.fishIcons.push(img);
       }
     };
     place(r.a, x, 'fish_blue');
     x += wA + gapW;
-    this.promptLayer.add(pixelText(this, '+', x + sign / 2, CARD_Y, 3, 0xffffff));
-    x += sign + gapW;
-    place(r.b, x, 'fish_red');
+    this.promptLayer.add(pixelText(this, sign, x + signW / 2, CARD_Y, 3, 0xffffff));
+    x += signW + gapW;
+    place(r.b, x, 'fish_red', isAdd); // taking away: tapping counts only the fish you start with
     x += wB + gapW;
-    this.promptLayer.add(pixelText(this, '=', x + sign / 2, CARD_Y, 3, 0xffffff));
-    x += sign + gapW;
-    this.qSlot = { x: x + sign / 2, y: CARD_Y };
+    this.promptLayer.add(pixelText(this, '=', x + signW / 2, CARD_Y, 3, 0xffffff));
+    x += signW + gapW;
+    this.qSlot = { x: x + signW / 2, y: CARD_Y };
     this.qMark = pixelText(this, '?', this.qSlot.x, CARD_Y, 3, 0xffe14a);
     this.promptLayer.add(this.qMark);
     this.tweens.add({ targets: this.qMark, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
@@ -581,7 +602,7 @@ export class DiveScene extends Phaser.Scene {
     const n = r.choices.length;
     const s = this.choiceScale(n);
     this.rowPositions(n).forEach((p, i) => {
-      const v = r.choices[i];
+      const v = String(r.choices[i]);
       const obj = this.glyphBubble(p.x, p.y, v, s);
       const b = this.addBub(obj, p.x, p.y, s, v, v === String(r.answer));
       obj.on('pointerdown', () => this.tapChoice(b, () => {
@@ -591,10 +612,103 @@ export class DiveScene extends Phaser.Scene {
           const num = pixelText(this, String(r.answer), this.qSlot.x, CARD_Y, 3, 0x7dffa0);
           this.promptLayer.add(num);
         }
-        this.solved(p.x, p.y, `${numWord(r.a)} plus ${numWord(r.b)} is ${numWord(r.answer)}!`);
+        this.solved(p.x, p.y, `${numWord(r.a)} ${word} ${numWord(r.b)} is ${numWord(r.answer)}!`);
       }));
     });
-    this.say(`${numWord(r.a)} fish plus ${numWord(r.b)} fish. How many fish in all?`);
+    this.say(isAdd ? `${numWord(r.a)} fish plus ${numWord(r.b)} fish. How many fish in all?` : `${numWord(r.a)} fish, take away ${numWord(r.b)}. How many are left?`);
+  }
+
+  /** A sum written out big (no pictures): `expr = ?`, then number bubbles to pop. */
+  private showEquation(expr: string, answer: number, choices: number[], ask: string, praise: string): void {
+    const size = expr.length + 4 <= 9 ? 4 : expr.length + 4 <= 12 ? 3 : 2;
+    const left = pixelText(this, `${expr} =`, 0, CARD_Y, size, 0xffffff);
+    const q = pixelText(this, '?', 0, CARD_Y, size, 0xffe14a);
+    const gap = 6 * size;
+    const total = left.width + gap + q.width;
+    left.x = W / 2 - total / 2 + left.width / 2;
+    q.x = W / 2 + total / 2 - q.width / 2;
+    this.promptLayer.add(left);
+    this.promptLayer.add(q);
+    this.qMark = q;
+    this.qSlot = { x: q.x, y: CARD_Y };
+    this.tweens.add({ targets: q, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
+    this.addChoices(
+      choices, answer,
+      (v, x, y, s) => this.glyphBubble(x, y, String(v), s),
+      (b, x, y, v) => {
+        this.popBub(b);
+        this.qMark?.setVisible(false);
+        this.promptLayer.add(pixelText(this, String(v), q.x, CARD_Y, size, 0x7dffa0));
+        this.solved(x, y, praise);
+      },
+    );
+    this.say(ask);
+  }
+
+  private showMul(r: MulRound): void {
+    this.showEquation(`${r.a} X ${r.b}`, r.answer, r.choices, `${numWord(r.a)} times ${numWord(r.b)}. What is the answer?`, `${numWord(r.a)} times ${numWord(r.b)} is ${numWord(r.answer)}!`);
+  }
+
+  private showDiv(r: DivRound): void {
+    this.showEquation(`${r.a} ÷ ${r.b}`, r.answer, r.choices, `${numWord(r.a)} divided by ${numWord(r.b)}. What is the answer?`, `${numWord(r.a)} divided by ${numWord(r.b)} is ${numWord(r.answer)}!`);
+  }
+
+  private showFraction(r: FractionRound): void {
+    const word = fractionWords(r.den);
+    this.showEquation(`1/${r.den} OF ${r.n}`, r.answer, r.choices, `What is ${word} of ${numWord(r.n)}?`, `${word} of ${numWord(r.n)} is ${numWord(r.answer)}!`);
+  }
+
+  /** A word with one letter missing: pop the letter that finishes it. */
+  private showWord(r: WordRound): void {
+    const n = r.word.length;
+    const gap = Math.min(34, (W - 70) / n);
+    const x0 = W / 2 - ((n - 1) * gap) / 2;
+    const size = gap >= 30 ? 4 : 3;
+    [...r.word].forEach((ch, i) => {
+      const x = x0 + i * gap;
+      if (i === r.gap) {
+        this.qSlot = { x, y: CARD_Y };
+        const box = this.add.graphics();
+        box.lineStyle(2, 0xffffff, 0.9).strokeRect(x - gap / 2 + 2, CARD_Y - 21, gap - 4, 42);
+        this.promptLayer.add(box);
+        this.qMark = pixelText(this, '?', x, CARD_Y, 3, 0xffe14a);
+        this.promptLayer.add(this.qMark);
+        this.tweens.add({ targets: this.qMark, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
+      } else {
+        this.promptLayer.add(pixelText(this, ch, x, CARD_Y, size, 0xffffff));
+      }
+    });
+    const nCh = r.choices.length;
+    const s = this.choiceScale(nCh);
+    this.rowPositions(nCh).forEach((p, i) => {
+      const v = r.choices[i];
+      const obj = this.glyphBubble(p.x, p.y, v, s);
+      const b = this.addBub(obj, p.x, p.y, s, v, v === r.answer);
+      obj.on('pointerdown', () => this.tapChoice(b, () => {
+        this.popBub(b);
+        this.qMark?.setVisible(false);
+        if (this.qSlot) this.promptLayer.add(pixelText(this, v, this.qSlot.x, CARD_Y, size, 0x7dffa0));
+        this.solved(p.x, p.y, `${r.word.toLowerCase()}!`);
+      }));
+    });
+    // the little ones hear the whole word; older kids read it themselves
+    this.say(r.word.length <= 3 ? `The word is ${r.word.toLowerCase()}. Which letter is missing?` : 'Which letter is missing?');
+  }
+
+  /** Count the corners (or sides) of a shape. */
+  private showSides(r: SidesRound): void {
+    const name = SHAPES[r.shape];
+    this.promptLayer.add(this.add.image(W / 2 - 74, CARD_Y, `shape_${name}`).setTint(0x7dc4ff).setScale(1.5));
+    this.promptLayer.add(pixelText(this, `${r.ask.toUpperCase()}?`, W / 2 + 34, CARD_Y, 3, 0xffe14a));
+    this.addChoices(
+      r.choices, r.answer,
+      (v, x, y, s) => this.glyphBubble(x, y, String(v), s),
+      (b, x, y, v) => {
+        this.popBub(b);
+        this.solved(x, y, v === 0 ? `a circle has no ${r.ask}!` : `a ${name} has ${numWord(v)} ${r.ask}!`);
+      },
+    );
+    this.say(`How many ${r.ask} does this ${name} have?`);
   }
 
   /** Which has more (or fewer)? Two bubbles full of fish; pop the right one. */
@@ -656,6 +770,7 @@ export class DiveScene extends Phaser.Scene {
   /** A run of numbers with one hidden: 1, 2, ?, 4. */
   private showNext(r: NextNumberRound): void {
     const slots = r.seq.length;
+    const size = r.seq.some((v) => v >= 10) ? 3 : 4; // two-digit numbers are drawn a size smaller so they do not touch
     const gap = Math.min(54 + (W - 320) * 0.1, (W - 88) / slots);
     const x0 = W / 2 - ((slots - 1) * gap) / 2;
     r.seq.forEach((v, i) => {
@@ -669,7 +784,7 @@ export class DiveScene extends Phaser.Scene {
         this.promptLayer.add(this.qMark);
         this.tweens.add({ targets: this.qMark, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
       } else {
-        this.promptLayer.add(pixelText(this, String(v), x, CARD_Y, 4, 0xffffff));
+        this.promptLayer.add(pixelText(this, String(v), x, CARD_Y, size, 0xffffff));
       }
     });
     this.addChoices(
@@ -678,7 +793,7 @@ export class DiveScene extends Phaser.Scene {
       (b, x, y, v) => {
         this.popBub(b);
         this.qMark?.setVisible(false);
-        if (this.qSlot) this.promptLayer.add(pixelText(this, String(v), this.qSlot.x, CARD_Y, 4, 0x7dffa0));
+        if (this.qSlot) this.promptLayer.add(pixelText(this, String(v), this.qSlot.x, CARD_Y, size, 0x7dffa0));
         this.solved(x, y, `${numWord(v)}!`);
       },
     );

@@ -5,7 +5,8 @@ import Phaser from 'phaser';
 import { audio } from './audio';
 import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, renameSlot, resetGame, save, slotSummaries, state, switchSlot } from './save';
 import { openNameEntry } from './keyboard';
-import { DIFFICULTIES, DIVE_LENGTHS } from './rounds';
+import { DIVE_LENGTHS } from './rounds';
+import { openPuzzleSettings, puzzleSummary } from './puzzles';
 import { TOTAL_SPECIES } from './collection';
 import { W } from './data';
 import { openMathGate } from './gate';
@@ -44,15 +45,11 @@ export function openParentMenu(scene: Phaser.Scene, onReset: () => void): void {
   const blue: [number, number, number] = [0x2b6cb0, 0x63a4e8, 0x174a82];
   const green: [number, number, number] = [0x2b9a5a, 0x5fd18d, 0x186a3a];
 
-  // puzzle level, per save: nudges the automatic level one step either way
-  const diffBlurb: Record<string, string> = {
-    easier: 'ONE STEP EASIER THAN AUTO',
-    auto: 'ADJUSTS AS SHE LEARNS',
-    harder: 'ONE STEP HARDER THAN AUTO',
-  };
-  row(56, 'PUZZLE LEVEL', () => diffBlurb[state.difficulty], () => state.difficulty.toUpperCase(), () => purple, () => {
-    state.difficulty = DIFFICULTIES[(DIFFICULTIES.indexOf(state.difficulty) + 1) % DIFFICULTIES.length];
-    save();
+  // which puzzle skills she sees and how hard each is, per save (a screen of its own; BACK returns here)
+  row(56, 'PUZZLES', puzzleSummary, () => 'OPEN', () => purple, () => {
+    close();
+    openPuzzleSettings(scene, () => openParentMenu(scene, onReset));
+    return 'closed';
   });
 
   // how many puzzles in a dive (a pearl for every two)
@@ -83,7 +80,7 @@ export function openParentMenu(scene: Phaser.Scene, onReset: () => void): void {
     return 'closed';
   });
 
-  keep(pixelText(scene, 'LEVEL AND LENGTH ARE PER SAVE', W / 2, 188, 1, 0x8fb4ff, null)).setDepth(202);
+  keep(pixelText(scene, 'PUZZLES AND LENGTH ARE PER SAVE', W / 2, 188, 1, 0x8fb4ff, null)).setDepth(202);
   button(W / 2, 208, 200, 22, 'CLOSE', 0x2b9a5a, 0x5fd18d, 0x186a3a).on('pointerup', () => {
     audio.tap();
     close();
