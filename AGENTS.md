@@ -17,6 +17,7 @@ Solo project (Christina). Optimize for getting code out, not for process.
 - The site is served from the committed `docs/` folder (GitHub Pages, `/docs` on `main`), so code changes do not appear until `docs/` is rebuilt.
 - Rebuild with `npm run pages`. Do this before opening a PR and before any push, and commit the result.
 - A `pre-push` hook (`.githooks/pre-push`, enabled by `npm install` via the `prepare` script, or `git config core.hooksPath .githooks`) does it automatically: it rebuilds, and if `docs/` changed it commits "Rebuild docs" and stops the push so you push again. `SKIP_DOCS_BUILD=1 git push` skips it.
+- `.github/workflows/pages.yml` also builds and deploys on every push to `main` (needs Settings > Pages > Source set to "GitHub Actions"). Once that is on, `docs/` and the hook are redundant.
 - `docs/index.html` is one minified line, so never hand-merge it: on a conflict, rebuild.
 
 ## Project notes
