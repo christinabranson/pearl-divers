@@ -220,7 +220,7 @@ export class TankScene extends Phaser.Scene {
         if (toy?.id === 'ball') {
           toy.vy = -150;
           toy.vx = (Math.random() - 0.5) * 120;
-          audio.pop();
+          audio.bump();
         } else audio.speak(String(obj.getData('decorName')));
       }
       else audio.tap();
@@ -294,7 +294,7 @@ export class TankScene extends Phaser.Scene {
             const dir = img.x === c.img.x ? (c.img.flipX ? -1 : 1) : Math.sign(img.x - c.img.x);
             t.vx = dir * (70 + Math.random() * 40);
             t.vy = -(90 + Math.random() * 40);
-            audio.pop();
+            audio.bump();
             burst(this, img.x, img.y - 8, 3);
             this.emote(c, 'emo_smile');
           }
@@ -420,7 +420,7 @@ export class TankScene extends Phaser.Scene {
     const close = (): void => objs.forEach((o) => o.destroy());
     const need = Math.max(0, price - state.pearls);
     keep(this.add.rectangle(W / 2, 120, W, 240, 0x07182c, 0.92).setDepth(100).setScrollFactor(0)).setInteractive();
-    keep(pixelText(this, `SAVING FOR ${name}`, W / 2, 28, 2, 0xffffff)).setDepth(101).setScrollFactor(0);
+    keep(pixelText(this, `SAVING FOR ${name}`, W / 2, 28, name.length > 14 ? 1 : 2, 0xffffff)).setDepth(101).setScrollFactor(0);
     keep(this.add.image(W / 2, 84, tex).setScale(fitScale(this, tex, 70, 50, 3, 1.2)).setDepth(101).setScrollFactor(0));
     const n = Math.min(price, 20);
     const perRow = n <= 10 ? n : 10;
@@ -428,21 +428,23 @@ export class TankScene extends Phaser.Scene {
       const row = Math.floor(i / perRow);
       const inRow = Math.min(perRow, n - row * perRow);
       const pearl = keep(this.add.image(W / 2 + ((i % perRow) - (inRow - 1) / 2) * 16, 126 + row * 14, 'pearl').setScale(1.4).setDepth(101).setScrollFactor(0));
-      if (i >= state.pearls) pearl.setTint(0x25405f).setAlpha(0.6);
+      if (i >= state.pearls) pearl.setTint(0x5b7fa8).setAlpha(0.5);
     }
     keep(pixelText(this, need > 0 ? `YOU NEED ${need} MORE` : 'YOU HAVE ENOUGH! GO SHOP!', W / 2, 172, 2, 0xffe14a)).setDepth(101).setScrollFactor(0);
-    const btn = (x: number, w: number, label: string, fill: number, hi: number, lo: number, act: () => void): void => {
+    // picture buttons (no reading needed): green piggy = keep saving, orange piggy with a red X = stop
+    const btn = (x: number, fill: number, hi: number, lo: number, stop: boolean, act: () => void): void => {
       const b = keep(this.add.container(x, 212).setDepth(105).setScrollFactor(0));
-      b.add(panel(this, w, 24, fill, hi, lo));
-      b.add(pixelText(this, label, 0, 0, 2, 0xffffff));
-      b.setSize(w, 24).setInteractive({ useHandCursor: true });
+      b.add(panel(this, 64, 28, fill, hi, lo));
+      b.add(this.add.image(0, 1, 'ico_piggy').setScale(stop ? 1 : 1.2));
+      if (stop) b.add(pixelText(this, 'X', 16, -6, 2, 0xff4d4d));
+      b.setSize(74, 38).setInteractive({ useHandCursor: true });
       b.on('pointerup', () => {
         audio.tap();
         act();
       });
     };
-    btn(W / 2 - 40, 130, 'KEEP SAVING', 0x2b9a5a, 0x5fd18d, 0x186a3a, close);
-    btn(W - 52, 88, 'STOP SAVING', 0xb5532a, 0xe88a5a, 0x7a3418, () => {
+    btn(W / 2 - 50, 0x2b9a5a, 0x5fd18d, 0x186a3a, false, close);
+    btn(W / 2 + 50, 0xb5532a, 0xe88a5a, 0x7a3418, true, () => {
       state.goal = '';
       save();
       close();

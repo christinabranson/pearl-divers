@@ -367,6 +367,26 @@ function emoteGrid(kind: 'heart' | 'smile'): Grid {
   return g;
 }
 
+function piggyGrid(): Grid {
+  const g = new Grid(20, 16);
+  g.ellipse(9, 9, 7.5, 5.5, (_x, _y, dx, dy) => (dy > 0.45 ? '#e0709a' : dx + dy < -0.3 ? '#ffc4d8' : '#ff9ec0'));
+  g.rect(15, 8, 18, 11, '#ff9ec0'); // snout
+  g.rect(18, 8, 18, 11, '#e0709a');
+  g.set(16, 9, '#a03a64');
+  g.set(16, 10, '#a03a64');
+  g.rect(4, 12, 6, 14, '#e0709a'); // back leg
+  g.rect(11, 12, 13, 14, '#e0709a'); // front leg
+  g.rect(11, 3, 13, 5, '#e0709a'); // ear
+  g.set(12, 3, '#ff9ec0');
+  g.set(1, 7, '#e0709a'); // curly tail
+  g.set(0, 6, '#e0709a');
+  g.set(0, 5, '#e0709a');
+  g.rect(6, 4, 10, 4, '#a03a64'); // coin slot
+  g.set(14, 7, '#14243d'); // eye
+  g.outline(OUTLINE);
+  return g;
+}
+
 function foodJarGrid(): Grid {
   const g = new Grid(14, 16);
   g.rect(2, 0, 11, 3, '#e8383d');
@@ -592,6 +612,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   foodGrid().toTexture(scene, 'flake');
   bookGrid().toTexture(scene, 'ico_book');
   foodJarGrid().toTexture(scene, 'ico_food');
+  piggyGrid().toTexture(scene, 'ico_piggy');
   emoteGrid('heart').toTexture(scene, 'emo_heart');
   emoteGrid('smile').toTexture(scene, 'emo_smile');
   waterGrid('#8fdfe6', '#102a55', true).toTexture(scene, 'bg_water');
