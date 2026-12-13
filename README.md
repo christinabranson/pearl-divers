@@ -9,7 +9,7 @@ characters are original and generated in code: **no image or audio assets**.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # round-generation + difficulty unit tests
+npm test           # round-generation, skills and save unit tests
 npm run build      # production build -> dist/ (deploy to Vercel as a static site)
 npm run single     # one self-contained dist/index.html (easy to share/preview)
 ```
@@ -31,8 +31,8 @@ iPad/Mac, Natural voices in Edge) makes the biggest difference.
    what comes next (color patterns *and* shape patterns) · which one is different?
    Wrong taps never cost anything; after two misses the right answer glows.
    Every round is read aloud (browser speech); the speaker button repeats it.
-2. **Catch** – a cut scene where the sub vacuums up a fish. There are 40 species
-   (clownfish to whale shark, rarer ones turn up less often). A species she has not
+2. **Catch** – a cut scene where the sub vacuums up a fish. There are 70 species
+   (clownfish to blue whale, rarer ones turn up less often). A species she has not
    found yet joins the tank with a name and a letter; a repeat pays pearls instead
    (3 for common up to 10 for legendary). The odds favor species still missing.
 3. **Tank** – tap water to feed, tap a fish to hear its name, drag decorations.
@@ -47,14 +47,31 @@ iPad/Mac, Natural voices in Edge) makes the biggest difference.
    fish from early versions still load but are not part of the book.
 4. **Shop** – spend pearls by *counting pearls* into the price. The pay screen has a receipt (YOU HAVE / THIS COSTS / YOU WILL HAVE) so buying is a small subtraction, and the crab says the numbers out loud.
 
-Difficulty adapts quietly (levels 1-3) from how many misses a dive had: a near-flawless dive
-(about one miss in ten puzzles or fewer) moves her up straight away, a clean one counts as half a step,
-and two rough dives in a row move her down. Within a dive, a flawless first five makes the second five
-one level harder (and five-plus misses makes them easier). The same puzzle is not re-drawn if it was one
-of her last two of that kind. See
-`src/rounds.ts` (`levelCfg`, `adaptLevel`). Level 1 uses 3 colors/shapes and
-"odd one" differs by color only; level 2 adds shapes; level 3 uses 6 colors and
-6 shapes and mixes both.
+### Puzzle skills
+
+Puzzles are grouped into **skills**, each with five levels (`src/skills.ts`, rounds in `src/rounds.ts`):
+
+| Skill | Puzzles | Level 1 -> 5 |
+| --- | --- | --- |
+| Counting | find the number, count the bubbles, which has more, what comes next | count to 3 -> numbers to 99 and skip counting by 2, 5, 10 |
+| Add | fish sums, then written sums | sums to 4 -> two-digit sums to 100 |
+| Subtract | take away | within 4 -> within 100 |
+| Multiply | times tables | x1 and x2 -> tables to 12 x 12 |
+| Divide | sharing and fractions | halves of small numbers -> divide to 144, thirds to tenths |
+| Patterns | colour and shape patterns, odd one out | A B A B -> long A B C patterns |
+| Shapes | find the colour or shape, count corners and sides | 3 colours and shapes -> corners and sides |
+| Letters | find the letter, fill in the missing letter of a word | first 6 letters -> 5 and 6 letter words |
+
+Levels 1-3 are the original toddler game, unchanged. **Age groups** (3+, 5+, 7+, 9+) set every skill at once
+(`PRESETS`); 3+ is the toddler game with subtract, multiply and divide off, and multiply and divide only
+switch on from 7+ unless a grown-up opts in. Then each skill can be switched off (never the last one) or
+nudged a level up or down. A dive only draws from the skills that are on, taking turns between them.
+
+With **AUTO** on, each skill moves by itself: three clean puzzles in a row (no misses) raise that skill a
+level, two rough ones in a row (two or more misses each) lower it; one slip changes nothing. Within a dive,
+a flawless first half makes the second half one level harder (a rough one, easier). The same puzzle is not
+re-drawn if it was one of the last two of that kind. Old saves (one level plus an easier/auto/harder nudge)
+load as the toddler skills at that level.
 
 Two more number puzzles live in the math family. **Which has more?** (`compare`) shows two
 bubbles of fish and she pops the bigger group; level 1 asks "more" with groups up to 5, level 2
@@ -71,7 +88,9 @@ starting the Dive scene.
 
 | File | What it does |
 | --- | --- |
-| `src/rounds.ts` | Pure round generators + adaptive difficulty (unit tested) |
+| `src/rounds.ts` | Pure round generators per kind and level (unit tested) |
+| `src/skills.ts` | Puzzle skills, age presets, per-skill adapting (unit tested) |
+| `src/puzzles.ts` | The grown-ups' puzzle settings screen |
 | `src/data.ts` | Species, decorations, colors, number words, phrases |
 | `src/sprites.ts` | Pixel-art generator (creatures, objects, backdrops, 5x7 bitmap font) |
 | `src/audio.ts` | Synth sfx, soft generative music, speech |
@@ -148,11 +167,11 @@ fish swims by, floating ducky and toy boat), **Paint** (8 colors, bought once fo
 to the sub or to every decoration of a kind) and **Outfits** (flower, bow, party hat, shades, crown, worn per fish).
 Everything is paid for by tapping pearls one at a time, like decor always was.
 
-## Menu bar and difficulty
+## Menu bar and parent settings
 
 A classic-Mac style bar runs along the top of every screen with **Parents**, **Sound** (on/off, not
 gated) and the name of the save being played. **Parents** is the one place a grown-up controls everything,
-behind the math gate (which stays unlocked for 30 seconds once solved): puzzle level (easier / auto /
-harder, one step either side of the automatic level), **dive length** (4, 6, 8 or 10 puzzles; a pearl for
-every two; default 6), Calm mode, the voice, and **Saves** (switch, rename, copy, start over). Level and
+behind the math gate (which stays unlocked for 30 seconds once solved): **puzzles** (an age group, then each skill on/off and its
+level; see Puzzle skills), **dive length** (4, 6, 8 or 10 puzzles; a pearl for
+every two; default 6), Calm mode, the voice, and **Saves** (switch, rename, copy, start over). Puzzle settings and
 dive length are per save. The tank's bottom dock is DIVE, BOOK, SHOP, FEED, PEARLS.
