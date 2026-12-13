@@ -448,20 +448,26 @@ export class ShopScene extends Phaser.Scene {
       this.closeBuy();
     });
 
-    keep(this.add.image(W / 2, 80, tex).setScale(fitScale(this, tex, 90, 64, 3.4, 1.4)).setDepth(101));
-    keep(pixelText(this, `SELL ${def.name}?`, W / 2, 28, 2, 0xffffff)).setDepth(101);
+    // the picture tells the story without reading: the thing, an arrow, then the pearls she gets
+    const item = keep(this.add.image(W / 2, 62, tex).setScale(fitScale(this, tex, 90, 50, 3, 1.2)).setDepth(101));
+    keep(pixelText(this, `SELL ${def.name}?`, W / 2, 20, 2, 0xffffff)).setDepth(101);
+    keep(this.add.image(W / 2, 108, 'arrow').setScale(2).setDepth(101));
+    const flying: Phaser.GameObjects.Image[] = [];
     for (let i = 0; i < value; i++) {
       const row = Math.floor(i / 5);
       const inRow = Math.min(5, value - row * 5);
-      keep(this.add.image(W / 2 + ((i % 5) - (inRow - 1) / 2) * 22, 140 + row * 20, 'pearl').setScale(1.9).setDepth(101));
+      flying.push(keep(this.add.image(W / 2 + ((i % 5) - (inRow - 1) / 2) * 22, 140 + row * 20, 'pearl').setScale(1.9).setDepth(101)));
     }
     keep(pixelText(this, `YOU GET ${value}`, W / 2, 190, 2, 0xffe14a)).setDepth(101);
 
     // a big, clearly different button so it is never hit by accident
     const sell = keep(this.add.container(W - 56, 218).setDepth(105));
-    sell.add(panel(this, 84, 22, 0xb5532a, 0xe88a5a, 0x7a3418));
-    sell.add(pixelText(this, 'SELL IT', 0, 0, 2, 0xffffff));
-    sell.setSize(84, 22).setInteractive({ useHandCursor: true });
+    sell.add(panel(this, 84, 26, 0xb5532a, 0xe88a5a, 0x7a3418));
+    // button picture: this thing -> a pearl
+    sell.add(this.add.image(-26, 0, tex).setScale(fitScale(this, tex, 22, 16, 1.5, 0.2)));
+    sell.add(this.add.image(0, 0, 'arrow').setScale(1.3).setAngle(-90));
+    sell.add(this.add.image(24, 0, 'pearl').setScale(1.5));
+    sell.setSize(94, 36).setInteractive({ useHandCursor: true });
     sell.on('pointerup', () => {
       if (this.completing || myId !== this.buyId || !state.decor[index]) return;
       this.completing = true;
@@ -471,6 +477,11 @@ export class ShopScene extends Phaser.Scene {
       this.counter.setValue(state.pearls);
       audio.coin();
       sparkle(this, W / 2, 88, 10);
+      // the thing shrinks away and the pearls fly up into her pearl counter
+      this.tweens.add({ targets: item, scale: 0, alpha: 0, duration: 400, ease: 'Back.in' });
+      flying.forEach((p, i) =>
+        this.tweens.add({ targets: p, x: this.counter.worldX, y: this.counter.worldY, scale: 0.9, duration: 650, delay: 200 + i * 60, ease: 'Quad.in', onComplete: () => { p.setVisible(false); this.counter.bump(); } }),
+      );
       this.crabSays(`Sold! You got ${numWord(value)} ${value === 1 ? 'pearl' : 'pearls'}. Now you have ${numWord(state.pearls)}.`);
       this.time.delayedCall(1500, () => {
         if (myId === this.buyId) this.closeBuy();
@@ -521,10 +532,12 @@ export class ShopScene extends Phaser.Scene {
       this.closeBuy();
     });
     const saving = state.goal === key;
-    const main = keep(this.add.container(W - 84, 218).setDepth(105));
-    main.add(panel(this, 140, 22, saving ? 0xb5532a : 0x2b9a5a, saving ? 0xe88a5a : 0x5fd18d, saving ? 0x7a3418 : 0x186a3a));
-    main.add(pixelText(this, saving ? 'STOP SAVING' : 'SAVE FOR THIS', 0, 0, 2, 0xffffff));
-    main.setSize(140, 22).setInteractive({ useHandCursor: true });
+    const main = keep(this.add.container(W - 44, 218).setDepth(105));
+    // a piggy bank says "save up" without any reading; while saving, a red X over it means "stop"
+    main.add(panel(this, 56, 26, saving ? 0xb5532a : 0x2b9a5a, saving ? 0xe88a5a : 0x5fd18d, saving ? 0x7a3418 : 0x186a3a));
+    main.add(this.add.image(0, 1, 'ico_piggy').setScale(saving ? 1 : 1.2));
+    if (saving) main.add(pixelText(this, 'X', 14, -5, 2, 0xff4d4d));
+    main.setSize(66, 36).setInteractive({ useHandCursor: true });
     main.on('pointerup', () => {
       if (myId !== this.buyId) return;
       audio.tap();
@@ -572,7 +585,7 @@ export class ShopScene extends Phaser.Scene {
       });
     };
     // the big, easy button keeps saving; buying anyway is smaller and tucked in the corner
-    btn(W / 2 - 40, 130, 'KEEP SAVING', 0x2b9a5a, 0x5fd18d, 0x186a3a, () => {
+    btn(W / 2 - 44, 144, 'KEEP SAVING', 0x2b9a5a, 0x5fd18d, 0x186a3a, () => {
       this.closeBuy();
       this.crabSays('Good thinking! Keep saving!');
     });
