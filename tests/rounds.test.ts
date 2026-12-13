@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { makeRound, makeFreshRound, roundSig, midDiveShift, planDive, cleanDiveLength, DIVE_LENGTHS, adaptLevel, effectiveLevel, ALL_KINDS, FAMILIES, type Level } from '../src/rounds';
+import { makeRound, makeFreshRound, roundSig, midDiveShift, planDive, cleanDiveLength, DIVE_LENGTHS, type Level } from '../src/rounds';
+import { ALL_KINDS, skillOf, kindsFor, SKILL_IDS, MAX_LEVEL } from '../src/skills';
 
 // seeded rng so failures are reproducible
 function rng(seed: number) {
@@ -19,21 +20,15 @@ function mulberry(seed: number) {
 }
 
 describe('round generation', () => {
-  it('plans a ten-round dive made of two balanced sets of five', () => {
-    const seen = new Set<string>();
+  it('plans a ten-round dive that visits every toddler skill, never the same puzzle twice running', () => {
     for (let s = 0; s < 300; s++) {
       const plan = planDive(rng(s), 10);
       expect(plan.length).toBe(10);
       for (const half of [plan.slice(0, 5), plan.slice(5)]) {
-        expect(new Set(half).size).toBe(5);
-        expect(half).toContain('findLetter');
-        for (const fam of Object.values(FAMILIES)) expect(half.some((k) => fam.includes(k))).toBe(true);
+        expect(new Set(half.map(skillOf)).size).toBe(5); // counting, adding, patterns, shapes and letters each once
       }
-      for (let i = 1; i < plan.length; i++) expect(plan[i]).not.toBe(plan[i - 1]); // never the same puzzle twice running
-      plan.forEach((k) => seen.add(k));
+      for (let i = 1; i < plan.length; i++) expect(plan[i]).not.toBe(plan[i - 1]);
     }
-    // every kind is reachable
-    expect([...seen].sort()).toEqual([...ALL_KINDS].sort());
   });
 
   it('find color / find shape: target among distinct in-range choices', () => {
@@ -136,50 +131,6 @@ describe('round generation', () => {
         new Set(full.slice(0, m)).size > 1);
       expect(fits).toBe(true);
     }
-  });
-});
-
-describe('adaptive difficulty', () => {
-  const p = { level: 1 as Level, streak: 0, struggle: 0 };
-  it('moves up after two clean dives', () => {
-    let s = adaptLevel(p, [1, 0, 1, 0, 1, 0, 0, 1, 0, 1]); // clean, not flawless
-    expect(s.level).toBe(1);
-    s = adaptLevel(s, [1, 0, 1, 0, 1, 0, 0, 1, 0, 1]);
-    expect(s.level).toBe(2);
-  });
-  it('moves up after a single near-flawless dive', () => {
-    const s = adaptLevel(p, [0, 0, 0, 0, 0, 0, 0, 1, 0, 0]);
-    expect(s.level).toBe(2);
-  });
-  it('a so-so dive costs progress but does not lose a level on its own', () => {
-    const s = adaptLevel({ level: 2 as Level, streak: 1, struggle: 0 }, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
-    expect(s.level).toBe(2);
-    expect(s.streak).toBe(0);
-  });
-  it('never exceeds level 3 or drops below 1', () => {
-    let s = { level: 3 as Level, streak: 5, struggle: 0 };
-    s = adaptLevel(s, [0, 0, 0, 0, 0]);
-    expect(s.level).toBe(3);
-    let t = { level: 1 as Level, streak: 0, struggle: 5 };
-    t = adaptLevel(t, [4, 4, 4, 4, 4]);
-    expect(t.level).toBe(1);
-  });
-  it('drops a level after two rough dives', () => {
-    let s = { level: 2 as Level, streak: 0, struggle: 0 };
-    s = adaptLevel(s, [3, 3, 3, 3, 3]);
-    expect(s.level).toBe(2);
-    s = adaptLevel(s, [3, 3, 3, 3, 3]);
-    expect(s.level).toBe(1);
-  });
-});
-
-describe('parent difficulty setting', () => {
-  it('shifts the adaptive level by one and stays inside 1..3', () => {
-    expect(effectiveLevel(2, 'auto')).toBe(2);
-    expect(effectiveLevel(2, 'easier')).toBe(1);
-    expect(effectiveLevel(2, 'harder')).toBe(3);
-    expect(effectiveLevel(1, 'easier')).toBe(1);
-    expect(effectiveLevel(3, 'harder')).toBe(3);
   });
 });
 

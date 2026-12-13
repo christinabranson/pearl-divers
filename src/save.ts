@@ -1,6 +1,7 @@
 import { STARTER_FISH, FISH_NAMES, SPECIES, speciesById } from './data';
 import { FEEDS_PER_DIVE } from './collection';
-import { DEFAULT_DIVE_LENGTH, cleanDiveLength, type Difficulty, type Level } from './rounds';
+import { DEFAULT_DIVE_LENGTH, cleanDiveLength } from './rounds';
+import { DEFAULT_AGE, cleanAge, cleanSkills, migrateOldLevel, presetSkills, type AgeSetting, type Skills } from './skills';
 
 export const MAX_NAME = 12;
 
@@ -9,11 +10,10 @@ export interface SaveData {
   pearls: number;
   fish: { id: string; name: string; outfit?: string }[];
   decor: { id: string; x: number; y: number }[];
-  level: Level;
   diveLength: number; // parents: puzzles per dive (4, 6, 8 or 10; per save)
-  difficulty: Difficulty; // parents: nudge the puzzles easier or harder (per save)
-  streak: number;
-  struggle: number;
+  age: AgeSetting; // parents: the age group the puzzle skills were last set from ('custom' once changed by hand)
+  skills: Skills; // parents: which puzzle skills are on, and the level of each (per save)
+  auto: boolean; // parents: let each skill's level rise and fall with how she does
   muted: boolean;
   calm: boolean; // parents: no big sea creatures (shark, kraken) in the random events
   dives: number;
@@ -44,11 +44,10 @@ function fresh(): SaveData {
       { id: 'seaweed', x: 36, y: 192 },
       { id: 'rock', x: 262, y: 194 },
     ],
-    level: 1,
     diveLength: DEFAULT_DIVE_LENGTH,
-    difficulty: 'auto',
-    streak: 0,
-    struggle: 0,
+    age: DEFAULT_AGE,
+    skills: presetSkills(DEFAULT_AGE),
+    auto: true,
     muted: false,
     calm: false,
     dives: 0,
@@ -78,6 +77,18 @@ export function cleanName(raw: unknown): string {
 
 function normalize(parsed: Partial<SaveData>): SaveData {
   const merged = { ...fresh(), ...parsed } as SaveData;
+  // saves from before puzzle skills had one level and an easier/auto/harder nudge
+  const old = parsed as { level?: unknown; difficulty?: unknown; skills?: unknown };
+  if (old.skills === undefined) {
+    const m = migrateOldLevel(old.level, old.difficulty);
+    merged.skills = m.skills;
+    merged.age = m.age;
+  } else {
+    merged.skills = cleanSkills(old.skills);
+    merged.age = cleanAge(merged.age);
+  }
+  merged.auto = merged.auto !== false;
+  for (const k of ['level', 'difficulty', 'streak', 'struggle']) delete (merged as unknown as Record<string, unknown>)[k];
   // drop anything referring to species we no longer have
   merged.name = cleanName(merged.name);
   merged.diveLength = cleanDiveLength(merged.diveLength);

@@ -74,6 +74,39 @@ export const SPECIES: Species[] = [
   sp('orca', 'orca', 'O', 'epic', 'swim', 1.2),
   sp('bluewhale', 'blue whale', 'B', 'legendary', 'swim', 0.5),
   sp('seadragon', 'sea dragon', 'S', 'legendary', 'swim', 0.6),
+  // round three
+  sp('parrotfish', 'parrotfish', 'P', 'common', 'swim', 1),
+  sp('hermitcrab', 'hermit crab', 'H', 'common', 'sand', 0.7),
+  sp('starfish', 'starfish', 'S', 'uncommon', 'sand', 0.5),
+  sp('boxfish', 'boxfish', 'B', 'uncommon', 'swim', 0.8),
+  sp('seal', 'seal', 'S', 'rare', 'swim', 1.1),
+  sp('manatee', 'manatee', 'M', 'rare', 'swim', 0.5),
+  sp('axolotl', 'axolotl', 'A', 'rare', 'sand', 0.6),
+  sp('mantisshrimp', 'mantis shrimp', 'M', 'epic', 'sand', 0.9),
+  sp('greatwhite', 'great white shark', 'G', 'epic', 'swim', 1.2),
+  sp('humpback', 'humpback whale', 'H', 'legendary', 'swim', 0.5),
+  // round four
+  sp('neontetra', 'neon tetra', 'N', 'common', 'swim', 1.2),
+  sp('seasnail', 'sea snail', 'S', 'common', 'sand', 0.5),
+  sp('cuttlefish', 'cuttlefish', 'C', 'uncommon', 'swim', 0.8),
+  sp('trumpetfish', 'trumpetfish', 'T', 'uncommon', 'swim', 0.9),
+  sp('cowfish', 'cowfish', 'C', 'uncommon', 'swim', 0.8),
+  sp('blobfish', 'blobfish', 'B', 'rare', 'swim', 0.5),
+  sp('walrus', 'walrus', 'W', 'rare', 'swim', 0.7),
+  sp('frogfish', 'frogfish', 'F', 'rare', 'sand', 0.5),
+  sp('beluga', 'beluga whale', 'B', 'epic', 'swim', 0.8),
+  sp('oarfish', 'oarfish', 'O', 'epic', 'swim', 0.7),
+  // round five
+  sp('guppy', 'guppy', 'G', 'common', 'swim', 1.2),
+  sp('mudskipper', 'mudskipper', 'M', 'common', 'sand', 0.6),
+  sp('salmon', 'salmon', 'S', 'common', 'swim', 1.2),
+  sp('moonjelly', 'moon jelly', 'M', 'uncommon', 'float'),
+  sp('flyingfish', 'flying fish', 'F', 'uncommon', 'swim', 1.4),
+  sp('discus', 'discus fish', 'D', 'uncommon', 'swim', 0.8),
+  sp('stonefish', 'stonefish', 'S', 'rare', 'sand', 0.5),
+  sp('sawfish', 'sawfish', 'S', 'rare', 'swim', 0.9),
+  sp('tigershark', 'tiger shark', 'T', 'epic', 'swim', 1.1),
+  sp('giantsquid', 'giant squid', 'G', 'legendary', 'swim', 0.6),
 ];
 
 /** The first eight fish. No longer caught, but still drawn if they are in a saved tank. */
@@ -174,8 +207,16 @@ export const SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'diamond
 
 export const NUM_WORDS = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
 ];
-export const numWord = (n: number): string => NUM_WORDS[n] ?? String(n);
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+/** A number as words, for the voice: "seven", "forty two", "one hundred". */
+export const numWord = (n: number): string => {
+  if (!Number.isInteger(n) || n < 0 || n > 999) return String(n);
+  if (n < 20) return NUM_WORDS[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? ` ${NUM_WORDS[n % 10]}` : '');
+  return `${NUM_WORDS[Math.floor(n / 100)]} hundred` + (n % 100 ? ` ${numWord(n % 100)}` : '');
+};
 
 export const PRAISE = ['Yes!', 'You did it!', 'Great job!', 'Hooray!', 'Wow!', 'Awesome!', 'Super!'];
 export const OOPS = ['Oops, try again!', 'Not that one. Try again!', 'Almost! Try another!'];

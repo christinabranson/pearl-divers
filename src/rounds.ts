@@ -1,13 +1,15 @@
 // Pure round generation + difficulty logic (no Phaser, so it is unit-testable).
 import { COLORS } from './data';
+import { MAX_LEVEL, kindsFor, type SkillSetup } from './skills';
 
 export type Rng = () => number;
-export type Level = 1 | 2 | 3;
+export type Level = 1 | 2 | 3 | 4 | 5;
 export type RoundKind =
   | 'findNumber' | 'findLetter' | 'count' | 'add'
   | 'findColor' | 'findShape'
   | 'pattern' | 'patternShape' | 'oddOne'
-  | 'compare' | 'nextNumber';
+  | 'compare' | 'nextNumber'
+  | 'sub' | 'mul' | 'div' | 'fraction' | 'word' | 'sides';
 
 export interface FindRound {
   kind: 'findNumber' | 'findLetter';
@@ -64,7 +66,55 @@ export interface NextNumberRound {
   answer: number;
   choices: number[];
 }
-export type Round = CompareRound | NextNumberRound | FindRound | CountRound | PatternRound | AddRound | FindColorRound | FindShapeRound | OddRound;
+/** Take away: a - b. */
+export interface SubRound {
+  kind: 'sub';
+  a: number;
+  b: number;
+  answer: number;
+  choices: number[];
+}
+/** Times tables: a x b. */
+export interface MulRound {
+  kind: 'mul';
+  a: number;
+  b: number;
+  answer: number;
+  choices: number[];
+}
+/** Sharing: a / b (always comes out even). */
+export interface DivRound {
+  kind: 'div';
+  a: number;
+  b: number;
+  answer: number;
+  choices: number[];
+}
+/** One part of a number: half of 8, a third of 9. */
+export interface FractionRound {
+  kind: 'fraction';
+  n: number;
+  den: number;
+  answer: number;
+  choices: number[];
+}
+/** A word with one letter missing. */
+export interface WordRound {
+  kind: 'word';
+  word: string; // upper case
+  gap: number; // index of the hidden letter
+  answer: string;
+  choices: string[];
+}
+/** How many corners (or sides) does this shape have? */
+export interface SidesRound {
+  kind: 'sides';
+  shape: number; // index into SHAPES
+  ask: 'corners' | 'sides';
+  answer: number;
+  choices: number[];
+}
+export type Round = SubRound | MulRound | DivRound | FractionRound | WordRound | SidesRound | CompareRound | NextNumberRound | FindRound | CountRound | PatternRound | AddRound | FindColorRound | FindShapeRound | OddRound;
 
 /** Pacing knobs: a longer dive, but pearls (the big reward) stay at one per PEARL_EVERY puzzles. */
 export const PEARL_EVERY = 2;
@@ -92,47 +142,108 @@ const SHAPE_PATTERN_POOL = [0, 2, 3, 4];
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
+/**
+ * What each level asks. Levels 1-3 are the original toddler game, unchanged; 4 and 5 are for bigger kids.
+ * Each list has one entry per level.
+ */
+const per = <T>(a: T[]): T[] => a;
 const levelCfg = {
-  1: { numMax: 5, letters: 6, choices: 3, countMax: 3, sumMax: 4, motifs: ['AB'], patLen: 3, patChoices: 2,
-    colorsN: 3, shapesN: 3, oddMode: 'color', oddItems: 4, cmpMax: 5, cmpDiff: 2, fewer: 0, seqLen: 3, seqMax: 5 },
-  2: { numMax: 10, letters: 13, choices: 4, countMax: 5, sumMax: 5, motifs: ['AB'], patLen: 4, patChoices: 2,
-    colorsN: 4, shapesN: 5, oddMode: 'shape', oddItems: 4, cmpMax: 7, cmpDiff: 2, fewer: 0.4, seqLen: 4, seqMax: 10 },
-  3: { numMax: 10, letters: 26, choices: 5, countMax: 10, sumMax: 10, motifs: ['AB'], patLen: 5, patChoices: 3,
-    colorsN: 6, shapesN: 6, oddMode: 'both', oddItems: 5, cmpMax: 10, cmpDiff: 1, fewer: 0.5, seqLen: 5, seqMax: 10 },
-} as const;
-
-/** Skill families: each dive touches numbers, letters, colors/shapes and logic. */
-export const FAMILIES: Record<string, RoundKind[]> = {
-  math: ['findNumber', 'count', 'add', 'compare', 'nextNumber'],
-  letters: ['findLetter'],
-  visual: ['findColor', 'findShape'],
-  logic: ['pattern', 'patternShape', 'oddOne'],
+  numMax: per([5, 10, 10, 20, 99]),
+  letters: per([6, 13, 26, 26, 26]),
+  choices: per([3, 4, 5, 5, 5]),
+  countMax: per([3, 5, 10, 10, 10]),
+  sumMax: per([4, 5, 10, 20, 100]),
+  addLo: per([1, 1, 1, 3, 10]),
+  motifs: per<string[]>([['AB'], ['AB'], ['AB'], ['AAB', 'ABB', 'ABC'], ['AABB', 'ABC', 'ABBC']]),
+  patLen: per([3, 4, 5, 7, 8]),
+  patChoices: per([2, 2, 3, 3, 4]),
+  colorsN: per([3, 4, 6, 6, 6]),
+  shapesN: per([3, 5, 6, 6, 6]),
+  oddMode: per<'color' | 'shape' | 'both'>(['color', 'shape', 'both', 'both', 'both']),
+  oddItems: per([4, 4, 5, 5, 5]),
+  cmpMax: per([5, 7, 10, 10, 10]),
+  cmpDiff: per([2, 2, 1, 1, 1]),
+  fewer: per([0, 0.4, 0.5, 0.5, 0.5]),
+  seqLen: per([3, 4, 5, 5, 5]),
+  seqMax: per([5, 10, 10, 20, 99]),
+  subMax: per([4, 6, 10, 20, 100]),
+  subMin: per([2, 3, 4, 8, 30]),
+  fracDens: per<number[]>([[2], [2, 4], [2, 3, 4], [2, 3, 4, 5, 10], [2, 3, 4, 5, 6, 8, 10]]),
+  fracMax: per([5, 6, 6, 10, 12]),
+  numChoices: per([3, 3, 4, 4, 4]),
 };
-export const ALL_KINDS: RoundKind[] = Object.values(FAMILIES).flat();
+const at = <T>(list: readonly T[], level: number): T => list[Math.max(1, Math.min(MAX_LEVEL, level)) - 1];
 
-/** A dive is built from sets of five (see planFive), cut to `length`, with no puzzle repeated back to back. */
-export function planDive(rng: Rng = Math.random, length = 10): RoundKind[] {
-  const first = planFive(rng);
-  const second = planFive(rng);
-  if (first[first.length - 1] === second[0]) [second[0], second[1]] = [second[1], second[0]];
-  return [...first, ...second].slice(0, length);
+/** Puzzle kinds that only make sense from some level up (a lower level asks the easiest version). */
+const MIN_LEVEL: Partial<Record<RoundKind, number>> = { word: 3, sides: 4, div: 2 };
+
+const WORDS3 = 'cat dog sun hat bed pig cup bus box fox hen jam leg map net pen rug top van web zip bat bug cap cot dig fan fig gum hop jet kid lip mud nut pan pot rat sit tub wet cow sad red hot'.split(' ');
+const WORDS4 = 'fish frog bird moon star tree cake boat duck ship bear lion milk rain sand wave crab snow book door hand jump king lamp nest play rock swim tail wind corn farm gift hill leaf ring bell drum fork gold home kite mail nose'.split(' ');
+const WORDS5 = 'whale shark ocean beach shell water pearl coral happy smile plant cloud mouse horse tiger zebra apple bread candy dance green house light music paper river sheep train'.split(' ');
+const WORDS6 = 'turtle bubble forest island anchor spider rabbit garden orange purple dragon pirate sunset'.split(' ');
+/** Short everyday words, so a swapped-in letter is never an accidental second right answer. */
+const EXTRA = 'ace act add ago aid aim air all and ant any ape arm art ask ate bad bag ban bar bay bee bet bit bow boy bye can car cob cod cry cub cut dad day den did die dim dip dot dry dug ear eat egg end eye far fat fed few fit fix fly for fun gap gas get god got gun guy had has her hid him his hit how hug ice ill ink its jar jaw job joy lap lay led let lid lie log lot low mad man mat may men mix mom mop mug new nod nor not now oak odd off oil old one our out owl own pad pat paw pay pet pie pit pop put raw ray rib rid rip rob rod row rub run sap saw say sea see set sew she shy sip sir six ski sky sly sob son sow soy spy sum tag tan tap tar tax tea ten the tie tin tip toe ton too toy try tug two use vet via wag war was way who why win wit won yes yet you zoo'.split(' ');
+const KNOWN_WORDS = new Set([...WORDS3, ...WORDS4, ...WORDS5, ...WORDS6, ...EXTRA]);
+const VOWELS = 'AEIOU';
+const CONSONANTS = 'BCDFGHJKLMNPQRSTVWXZ'; // no Y: it can play either part
+
+/** Wrong answers for a number puzzle: the neighbours (and any slips named in `extra`) first, then anything close. */
+function numChoices(answer: number, count: number, rng: Rng, lo = 0, hi = 1e9, extra: number[] = []): number[] {
+  const ok = (v: number) => v !== answer && v >= lo && v <= hi;
+  const first = shuffle(Array.from(new Set(extra.filter(ok))), rng);
+  const pool = new Set<number>();
+  let w = Math.max(3, Math.ceil(answer * 0.25));
+  for (let guard = 0; guard < 8; guard++) {
+    for (let v = answer - w; v <= answer + w; v++) if (ok(v)) pool.add(v);
+    if (pool.size + first.length >= count - 1) break;
+    w *= 2;
+  }
+  const near = [...pool].filter((v) => !first.includes(v)).map((v) => ({ v, k: Math.abs(v - answer) + rng() * 3 })).sort((x, y) => x.k - y.k).map((o) => o.v);
+  return shuffle([answer, ...[...first, ...near].slice(0, count - 1)], rng);
 }
 
-/** Five distinct rounds: one from each family, plus one more, in random order. */
-function planFive(rng: Rng): RoundKind[] {
-  const picks: RoundKind[] = [
-    pick(FAMILIES.math, rng),
-    'findLetter',
-    pick(FAMILIES.visual, rng),
-    pick(FAMILIES.logic, rng),
-  ];
-  const rest = ALL_KINDS.filter((k) => !picks.includes(k));
-  picks.push(pick(rest, rng));
-  return shuffle(picks, rng);
+const nth = (den: number): string => ({ 2: 'half', 3: 'a third', 4: 'a quarter', 5: 'a fifth', 6: 'a sixth', 8: 'an eighth', 10: 'a tenth' } as Record<number, string>)[den] ?? `one ${den}th`;
+/** "half of eight", "a third of nine": for reading out and tests. */
+export const fractionWords = (den: number): string => nth(den);
+
+
+/** The puzzles a young child sees when nothing has been set up: the toddler skills at level 1. */
+export const TODDLER_SETUP: SkillSetup[] = (['counting', 'addition', 'patterns', 'shapes', 'letters'] as const).map((skill) => ({ skill, level: 1 }));
+
+/**
+ * A dive: puzzles drawn from the skills that are switched on, taking turns (in a shuffled order each time round),
+ * each skill choosing among the kinds it asks at its level. Never the same puzzle kind twice running when there is a choice.
+ */
+export function planDive(rng: Rng = Math.random, length = 10, setup: readonly SkillSetup[] = TODDLER_SETUP): RoundKind[] {
+  const list = setup.length ? setup : TODDLER_SETUP;
+  const plan: RoundKind[] = [];
+  let bag: SkillSetup[] = [];
+  let lastSkill = '';
+  while (plan.length < length) {
+    if (!bag.length) {
+      bag = shuffle(list.slice(), rng);
+      if (bag.length > 1 && bag[0].skill === lastSkill) bag.push(bag.shift() as SkillSetup);
+    }
+    const turn = bag.shift() as SkillSetup;
+    lastSkill = turn.skill;
+    const options = kindsFor(turn.skill, turn.level);
+    const prev = plan[plan.length - 1];
+    const fresh = options.filter((k) => k !== prev && !plan.slice(-3).includes(k));
+    const fallback = options.filter((k) => k !== prev);
+    plan.push(pick(fresh.length ? fresh : fallback.length ? fallback : options, rng));
+  }
+  return plan;
 }
 
-export function makeRound(kind: RoundKind, level: Level, rng: Rng = Math.random): Round {
-  const cfg = levelCfg[level];
+function cfgFor(level: number) {
+  const o = {} as { [K in keyof typeof levelCfg]: (typeof levelCfg)[K][number] };
+  for (const k of Object.keys(levelCfg) as (keyof typeof levelCfg)[]) (o as Record<string, unknown>)[k] = at(levelCfg[k] as readonly unknown[], level);
+  return o;
+}
+
+export function makeRound(kind: RoundKind, askedLevel: number, rng: Rng = Math.random): Round {
+  const level = Math.max(askedLevel, MIN_LEVEL[kind] ?? 1);
+  const cfg = cfgFor(level);
   switch (kind) {
     case 'findNumber': {
       const pool = Array.from({ length: cfg.numMax }, (_, i) => String(i + 1));
@@ -217,19 +328,36 @@ export function makeRound(kind: RoundKind, level: Level, rng: Rng = Math.random)
       return { kind, ask, counts: [a, b], answer: leftWins ? 0 : 1 };
     }
     case 'nextNumber': {
-      // levels 1-2 count up; level 3 sometimes counts down. The gap is the last
-      // number at first, then anywhere but the very first.
+      // levels 1-2 count up; from level 3 sometimes down. The gap is the last number at first, then anywhere but the very first.
+      // Levels 4-5 skip count (by 2, then 2 / 5 / 10).
       const len = cfg.seqLen;
-      const down = level === 3 && rng() < 0.4;
-      const start = down ? randInt(len, cfg.seqMax, rng) : randInt(1, cfg.seqMax - len + 1, rng);
-      const seq = Array.from({ length: len }, (_, i) => (down ? start - i : start + i));
+      const down = level >= 3 && rng() < 0.4;
+      const step = level < 4 ? 1 : level === 4 ? 2 : pick([2, 5, 10], rng);
+      const span = (len - 1) * step;
+      const lo = down ? 1 + span : 1;
+      const hi = down ? cfg.seqMax : cfg.seqMax - span;
+      const start = randInt(lo, Math.max(lo, hi), rng);
+      const seq = Array.from({ length: len }, (_, i) => (down ? start - i * step : start + i * step));
       const gap = level === 1 ? len - 1 : level === 2 ? (rng() < 0.5 ? len - 1 : randInt(1, len - 2, rng)) : randInt(1, len - 1, rng);
       const answer = seq[gap];
-      const pool = Array.from({ length: cfg.seqMax }, (_, i) => i + 1).filter((n) => n !== answer);
-      const others = shuffle(pool, rng).slice(0, cfg.choices - 1);
-      return { kind, seq, gap, answer, choices: shuffle([answer, ...others], rng) };
+      if (step === 1) {
+        const pool = Array.from({ length: cfg.seqMax }, (_, i) => i + 1).filter((n) => n !== answer);
+        const others = shuffle(pool, rng).slice(0, cfg.choices - 1);
+        return { kind, seq, gap, answer, choices: shuffle([answer, ...others], rng) };
+      }
+      // skip counting: wrong answers are one step off, or the ordinary next number
+      const choices = numChoices(answer, cfg.choices, rng, 1, cfg.seqMax + step, [answer + step, answer - step, answer + 1, answer - 1]);
+      return { kind, seq, gap, answer, choices };
     }
     case 'add': {
+      if (level >= 4) {
+        const lo = cfg.addLo;
+        const a = randInt(lo, cfg.sumMax - lo, rng);
+        const b = randInt(lo, cfg.sumMax - a, rng);
+        const answer = a + b;
+        const slips = level === 5 ? [answer + 10, answer - 10, answer + 1, answer - 1] : [answer + 1, answer - 1, answer + 2, answer - 2];
+        return { kind, a, b, answer, choices: numChoices(answer, 4, rng, 2, cfg.sumMax + 12, slips).map(String) };
+      }
       let a: number, b: number;
       do {
         a = randInt(1, cfg.sumMax - 1, rng);
@@ -247,6 +375,65 @@ export function makeRound(kind: RoundKind, level: Level, rng: Rng = Math.random)
         choices: shuffle([String(answer), ...others.map(String)], rng),
       };
     }
+    case 'sub': {
+      const a = randInt(cfg.subMin, cfg.subMax, rng);
+      const b = randInt(1, a - 1, rng);
+      const answer = a - b;
+      const slips = level >= 5 ? [answer + 10, answer - 10, answer + 1, answer - 1] : [answer + 1, answer - 1, a + b <= cfg.subMax ? a + b : answer + 2];
+      return { kind, a, b, answer, choices: numChoices(answer, cfg.numChoices, rng, 0, cfg.subMax, slips) };
+    }
+    case 'mul': {
+      const ranges: [number[], number[]][] = [
+        [[1, 2], [1, 5]], [[2, 5, 10], [1, 5]], [[2, 3, 4, 5], [2, 3, 4, 5]], [[2, 3, 4, 5, 6, 7, 8, 9, 10], [2, 3, 4, 5, 6, 7, 8, 9, 10]],
+        [[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]],
+      ];
+      const [as, bs] = ranges[level - 1];
+      let a: number, b: number;
+      do { a = pick(as, rng); b = pick(bs, rng); } while (a === 1 && b === 1);
+      const answer = a * b;
+      return { kind, a, b, answer, choices: numChoices(answer, cfg.numChoices, rng, 1, 200, [a * (b + 1), a * (b - 1), (a + 1) * b, (a - 1) * b, a + b]) };
+    }
+    case 'div': {
+      const dens: number[][] = [[2], [2], [2, 3, 4, 5], [2, 3, 4, 5, 6, 7, 8, 9, 10], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]];
+      const qmax = [5, 5, 5, 10, 12][level - 1];
+      const b = pick(dens[level - 1], rng);
+      const answer = randInt(level >= 4 ? 2 : 1, qmax, rng);
+      return { kind, a: b * answer, b, answer, choices: numChoices(answer, cfg.numChoices, rng, 1, 30, [answer + 1, answer - 1, b]) };
+    }
+    case 'fraction': {
+      const den = pick(cfg.fracDens, rng);
+      const answer = randInt(1, cfg.fracMax, rng);
+      const n = den * answer;
+      return { kind, n, den, answer, choices: numChoices(answer, cfg.numChoices, rng, 1, 40, [answer + 1, answer - 1, n - answer]) };
+    }
+    case 'word': {
+      const list = level === 3 ? WORDS3 : level === 4 ? WORDS4 : [...WORDS5, ...WORDS6];
+      for (let tries = 0; tries < 60; tries++) {
+        const word = pick(list, rng).toUpperCase();
+        // vowel missing: wrong answers are consonants; a later consonant missing (from level 4): wrong answers are vowels
+        const vowelIdx = word.split('').map((c, i) => (VOWELS.includes(c) ? i : -1)).filter((i) => i >= 0);
+        const consIdx = word.split('').map((c, i) => (i > 0 && !VOWELS.includes(c) && c !== 'Y' ? i : -1)).filter((i) => i >= 0);
+        const useVowel = level === 3 || !consIdx.length || rng() < 0.5;
+        const idxs = useVowel ? vowelIdx : consIdx;
+        if (!idxs.length) continue;
+        const gap = pick(idxs, rng);
+        const answer = word[gap];
+        const pool = (useVowel ? CONSONANTS : VOWELS).split('').filter((l) => !KNOWN_WORDS.has((word.slice(0, gap) + l + word.slice(gap + 1)).toLowerCase()));
+        const want = level === 3 ? 4 : 5;
+        if (pool.length < want - 1) continue;
+        return { kind, word, gap, answer, choices: shuffle([answer, ...shuffle(pool, rng).slice(0, want - 1)], rng) };
+      }
+      throw new Error('no word found');
+    }
+    case 'sides': {
+      const shapes: [number, number][] = [[2, 3], [1, 4], [5, 4]]; // triangle, square, diamond (and circle for corners, below)
+      const ask = level >= 5 && rng() < 0.5 ? 'sides' : 'corners';
+      const pool = ask === 'corners' ? [[0, 0], ...shapes] : shapes;
+      const [shape, answer] = pick(pool, rng);
+      const choices = shuffle(Array.from(new Set([answer, 0, 3, 4, 5, 6, 8].filter((v) => ask === 'corners' || v > 0))), rng);
+      const rest = choices.filter((v) => v !== answer).slice(0, 4);
+      return { kind, shape, ask, answer, choices: shuffle([answer, ...rest], rng) };
+    }
   }
 }
 
@@ -260,12 +447,18 @@ export function roundSig(r: Round): string {
     case 'nextNumber': return `next:${r.seq.join(',')}:${r.gap}`;
     case 'findColor': case 'findShape': return `${r.kind}:${r.target}`;
     case 'pattern': case 'patternShape': return `${r.kind}:${r.shown.join('')}:${r.answer}`;
+    case 'sub': return `sub:${r.a}-${r.b}`;
+    case 'mul': return `mul:${Math.min(r.a, r.b)}x${Math.max(r.a, r.b)}`;
+    case 'div': return `div:${r.a}/${r.b}`;
+    case 'fraction': return `fraction:${r.den}:${r.n}`;
+    case 'word': return `word:${r.word}:${r.gap}`;
+    case 'sides': return `sides:${r.shape}:${r.ask}`;
     case 'oddOne': return `odd:${r.items[0].shape}${r.items[0].color}:${r.items[r.odd].shape}${r.items[r.odd].color}`;
   }
 }
 
 /** Like makeRound, but re-draws (a few times) if it is one of the last two puzzles of this kind she saw. */
-export function makeFreshRound(kind: RoundKind, level: Level, recent: readonly string[], rng: Rng = Math.random): Round {
+export function makeFreshRound(kind: RoundKind, level: number, recent: readonly string[], rng: Rng = Math.random): Round {
   const sameKind = recent.filter((s) => s.startsWith(`${kindTag(kind)}:`)).slice(-2);
   let r = makeRound(kind, level, rng);
   for (let i = 0; i < 20 && sameKind.includes(roundSig(r)); i++) r = makeRound(kind, level, rng);
@@ -283,47 +476,8 @@ export function midDiveShift(firstHalfMisses: number[]): -1 | 0 | 1 {
   return total === 0 ? 1 : total >= Math.max(3, firstHalfMisses.length) ? -1 : 0;
 }
 
-export interface Progress {
-  level: Level;
-  streak: number; // clean dives in a row
-  struggle: number; // rough dives in a row
-}
-
-/** Gentle auto-difficulty: move up after clean dives, down after repeated rough ones. */
-export function adaptLevel(p: Progress, missesPerRound: number[]): Progress {
-  const total = missesPerRound.reduce((a, b) => a + b, 0);
-  const avg = total / Math.max(1, missesPerRound.length);
-  let { level, streak, struggle } = p;
-  if (avg <= 0.6) {
-    // a near-flawless dive counts double, so a kid who is clearly ready moves up after one
-    streak += avg <= 0.2 ? 2 : 1;
-    struggle = 0;
-  } else if (avg >= 2) {
-    struggle++;
-    streak = 0;
-  } else {
-    streak = Math.max(0, streak - 1);
-    struggle = 0;
-  }
-  if (streak >= 2 && level < 3) {
-    level = (level + 1) as Level;
-    streak = 0;
-  }
-  if (struggle >= 2 && level > 1) {
-    level = (level - 1) as Level;
-    struggle = 0;
-  }
-  return { level, streak, struggle };
-}
-
-/** Parents can nudge how hard the puzzles are, per save, without stopping the gentle auto-adjusting. */
-export type Difficulty = 'easier' | 'auto' | 'harder';
-export const DIFFICULTIES: Difficulty[] = ['easier', 'auto', 'harder'];
-export function shiftLevel(level: Level, by: number): Level {
-  return Math.max(1, Math.min(3, level + by)) as Level;
-}
-export function effectiveLevel(level: Level, d: Difficulty): Level {
-  return shiftLevel(level, d === 'easier' ? -1 : d === 'harder' ? 1 : 0);
+export function shiftLevel(level: number, by: number): number {
+  return Math.max(1, Math.min(MAX_LEVEL, level + by));
 }
 
 export const colorCount = COLORS.length;
