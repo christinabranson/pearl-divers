@@ -14,7 +14,10 @@ Solo project (Christina). Optimize for getting code out, not for process.
 - Look at UI changes in the browser (`npm run build`, `npx vite preview`) when feasible.
 
 ## Deploying
-- The site is served from the committed `docs/` folder (GitHub Pages, `/docs` on `main`). Run `npm run build` so `docs/` is current before the last commit of a change that should go live. `docs/index.html` is one minified line, so don't hand-merge it: rebuild instead.
+- The site is served from the committed `docs/` folder (GitHub Pages, `/docs` on `main`), so code changes do not appear until `docs/` is rebuilt.
+- Rebuild with `npm run pages`. Do this before opening a PR and before any push, and commit the result.
+- A `pre-push` hook (`.githooks/pre-push`, enabled by `npm install` via the `prepare` script, or `git config core.hooksPath .githooks`) does it automatically: it rebuilds, and if `docs/` changed it commits "Rebuild docs" and stops the push so you push again. `SKIP_DOCS_BUILD=1 git push` skips it.
+- `docs/index.html` is one minified line, so never hand-merge it: on a conflict, rebuild.
 
 ## Project notes
 - Phaser 3 + TypeScript + Vite; all art is procedural pixel art (no image assets).
