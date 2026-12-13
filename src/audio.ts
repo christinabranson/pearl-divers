@@ -116,6 +116,10 @@ class AudioSys {
     this.noise(0.09, 0.5, 2400, 900, 'highpass');
     this.tone(700, 0.08, 'sine', 0.18, 0, 320);
   }
+  /** The toy ball getting bumped: a soft, low thud, much gentler than pop(). */
+  bump(): void {
+    this.tone(300, 0.1, 'sine', 0.05, 0, 200);
+  }
   tap(): void {
     this.tone(520, 0.06, 'triangle', 0.14);
   }
