@@ -12,6 +12,7 @@ import { FEEDS_PER_DIVE } from '../collection';
 import { planEvent, type EventKind, type EventPlan } from '../eventplan';
 import { playEvent } from '../events';
 import { state, save } from '../save';
+import { settings } from '../settings';
 import { menuBar } from '../menubar';
 import { subKey } from '../shopart';
 import {
@@ -76,7 +77,7 @@ export class DiveScene extends Phaser.Scene {
     this.idx = 0;
     // debug/test hook: window.__pearlEvent = 'shark' | 'kraken' | 'boat' | 'surprise' forces one at the first breather
     const forcedEvent = (window as unknown as { __pearlEvent?: EventKind }).__pearlEvent;
-    this.eventPlan = forcedEvent ? { at: 1, kind: forcedEvent } : planEvent(state.calm, lastEvent);
+    this.eventPlan = forcedEvent ? { at: 1, kind: forcedEvent } : planEvent(settings.calm, lastEvent);
     this.missesLog = [];
     this.bubbles = [];
     this.progress = [];

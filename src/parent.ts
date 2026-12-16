@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import { audio } from './audio';
 import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, renameSlot, resetGame, save, slotSummaries, state, switchSlot } from './save';
+import { settings, saveSettings } from './settings';
 import { openNameEntry } from './keyboard';
 import { DIVE_LENGTHS } from './rounds';
 import { openPuzzleSettings, puzzleSummary } from './puzzles';
@@ -66,9 +67,9 @@ export function openParentMenu(scene: Phaser.Scene, onReset: () => void): void {
   );
 
   // calm mode: no big sea creatures (shark, kraken) in the random events
-  row(112, 'CALM MODE', () => 'NO BIG SHARKS OR KRAKENS', () => (state.calm ? 'ON' : 'OFF'), () => (state.calm ? green : [0x6a4a8a, 0x9a7ac0, 0x42285a]), () => {
-    state.calm = !state.calm;
-    save();
+  row(112, 'CALM MODE', () => 'NO BIG SHARKS OR KRAKENS', () => (settings.calm ? 'ON' : 'OFF'), () => (settings.calm ? green : [0x6a4a8a, 0x9a7ac0, 0x42285a]), () => {
+    settings.calm = !settings.calm;
+    saveSettings();
   });
 
   row(140, 'VOICE', () => 'TRY THE NEXT VOICE', () => 'NEXT', () => blue, () => { audio.nextVoice(); });
