@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FISH_NAMES, MAX_FISH, W, numWord, type Species } from '../data';
+import { FISH_NAMES, W, numWord, type Species } from '../data';
 import { REPEAT_PEARLS, isNewCatch, pickCatch } from '../collection';
 import { audio } from '../audio';
 import { state, save } from '../save';
@@ -94,16 +94,11 @@ export class CatchScene extends Phaser.Scene {
     const name = newName();
     this.clearSub();
     state.found.push(sp.id);
-    const room = state.fish.length < MAX_FISH;
-    if (room) state.fish.push({ id: sp.id, name });
-    this.added = room;
+    state.fish.push({ id: sp.id, name });
+    this.added = true;
     save();
     audio.fanfare();
-    audio.speak(
-      room
-        ? `You caught a ${sp.name}! ${sp.letter}! Its name is ${name}.`
-        : `You caught a ${sp.name}! ${sp.letter}! Your tank is full, so it is in your fish book.`,
-    );
+    audio.speak(`You caught a ${sp.name}! ${sp.letter}! Its name is ${name}.`);
 
     const group = this.add.container(W / 2, 112).setDepth(70).setScale(0.2);
     group.add(panel(this, 214, 150, 0x1b5a8e, 0x4a9ad6, 0x103a60));
@@ -112,7 +107,7 @@ export class CatchScene extends Phaser.Scene {
     group.add(img);
     group.add(pixelText(this, 'NEW!', -78, -62, 2, 0xff8fb3));
     group.add(pixelText(this, sp.letter, 0, 18, 5, 0xffe14a));
-    group.add(pixelText(this, room ? name : sp.name, 0, 52, 2, 0xffffff));
+    group.add(pixelText(this, name, 0, 52, 2, 0xffffff));
     this.tweens.add({ targets: group, scale: 1, duration: 450, ease: 'Back.out' });
     this.tweens.add({ targets: img, y: img.y - 4, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     sparkle(this, W / 2, 80, 14);

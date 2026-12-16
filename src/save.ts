@@ -99,6 +99,15 @@ function normalize(parsed: Partial<SaveData>): SaveData {
   // the book remembers every collectable species she has found or still owns
   const collectable = new Set(SPECIES.map((sp) => sp.id));
   merged.found = [...new Set([...(parsed.found ?? []), ...merged.fish.map((f) => f.id)])].filter((id) => collectable.has(id));
+  // the tank has no cap now: fish that were only in the book (old 40-fish limit) move in
+  const inTank = new Set(merged.fish.map((f) => f.id));
+  for (const id of merged.found) {
+    if (inTank.has(id)) continue;
+    const used = new Set(merged.fish.map((f) => f.name));
+    const free = FISH_NAMES.filter((n) => !used.has(n));
+    const name = free.length ? free[0] : `${FISH_NAMES[0]} ${merged.fish.length + 1}`;
+    merged.fish.push({ id, name });
+  }
   return merged;
 }
 

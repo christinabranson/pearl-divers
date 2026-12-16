@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DECOR, MAX_DECOR, OUTFITS, PAINTS, W, numWord, decorById, speciesById, type DecorDef } from '../data';
+import { DECOR, OUTFITS, PAINTS, W, numWord, decorById, speciesById, type DecorDef } from '../data';
 import { audio } from '../audio';
 import { sellValue, tankScreens } from '../collection';
 import { goalInfo, goalKey, shouldNudge, type GoalKind } from '../goal';
@@ -346,10 +346,6 @@ export class ShopScene extends Phaser.Scene {
 
   private tapItem(def: DecorDef, item: Phaser.GameObjects.Image): void {
     if (this.busy) return;
-    if (state.decor.length >= MAX_DECOR) {
-      this.crabSays('Your tank is full of decorations!');
-      return;
-    }
     if (state.pearls < def.price) {
       this.tweens.add({ targets: item, x: item.x + 4, duration: 60, yoyo: true, repeat: 3 });
       audio.wrong();

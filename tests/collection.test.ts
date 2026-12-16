@@ -54,7 +54,7 @@ describe('collection', () => {
     expect(tankScreens(16)).toBe(3);
     expect(tankScreens(24)).toBe(4);
     expect(tankScreens(56)).toBe(8);
-    expect(tankScreens(99)).toBe(8);
+    expect(tankScreens(110)).toBe(14);
   });
 });
 
