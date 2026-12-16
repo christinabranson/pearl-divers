@@ -3,7 +3,11 @@
 import { state, save } from './save';
 import { rankVoices } from './voice';
 
+// Stop the music if nobody has touched the screen for this long (tablet left on, screen still lit).
+const IDLE_MS = 5 * 60 * 1000;
+
 class AudioSys {
+  private idleTimer?: number;
   private ctx?: AudioContext;
   private master?: GainNode;
   private musicTimer?: number;
@@ -23,8 +27,26 @@ class AudioSys {
         window.speechSynthesis.onvoiceschanged = () => this.pickVoice();
       }
       this.startMusic();
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this.sleep();
+      });
+      window.addEventListener('pagehide', () => this.sleep());
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+    this.touchIdle();
+  }
+
+  /** Silence everything (screen off, app backgrounded, or nobody has touched it for a while). */
+  private sleep(): void {
+    window.clearTimeout(this.idleTimer);
+    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+
+  /** Called on every touch: restart the idle countdown. Any touch also resumes the audio (see unlock). */
+  private touchIdle(): void {
+    window.clearTimeout(this.idleTimer);
+    this.idleTimer = window.setTimeout(() => this.sleep(), IDLE_MS);
   }
 
   get muted(): boolean {
