@@ -7,9 +7,7 @@
     "build": "tsc --noEmit && vite build",
     "single": "tsc --noEmit && SINGLE=1 vite build",
     "test": "vitest run",
-    "preview": "vite preview",
-    "pages": "npm run single && mkdir -p docs && cp -R dist/. docs/",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "preview": "vite preview"
   },
   "dependencies": {
     "phaser": "^3.90.0"

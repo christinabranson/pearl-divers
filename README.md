@@ -114,7 +114,7 @@ starting the Dive scene.
 
 ## Deploying
 
-The site is served from the `docs/` folder on `main` (Settings → Pages → Deploy from a branch → `main` / `/docs`). After changing the game, run `npm run pages` and commit the updated `docs/index.html`. `npm run pages` also copies the install files (manifest, icons, `sw.js`) next to it, which makes the game installable on Android (Chrome menu → Install app) and playable offline. Bump `CACHE` in `public/sw.js` if you ever need to force-refresh the offline cache.
+Pushing to `main` runs the GitHub Actions workflow (`.github/workflows/pages.yml`), which runs the tests, builds one self-contained `dist/index.html` plus the install files (manifest, icons, `sw.js`) and publishes it to GitHub Pages (Settings → Pages → Source: GitHub Actions). Those install files make the game installable on Android (Chrome menu → Install app) and playable offline. Bump `CACHE` in `public/sw.js` if you ever need to force-refresh the offline cache.
 
 ## Screen shape
 
