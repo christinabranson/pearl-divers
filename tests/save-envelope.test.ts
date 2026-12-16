@@ -22,8 +22,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('versioned saves', () => {
   it('writes the current version as an envelope', async () => {
     const m = await loadWith({});
-    m.state.pearls = 7;
-    m.save();
+    m.update((d) => void (d.pearls = 7));
     const stored = JSON.parse(m.store.m.get('pearl-dive-v1')!);
     expect(stored.v).toBe(m.SAVE_VERSION);
     expect(stored.data.pearls).toBe(7);
@@ -31,8 +30,7 @@ describe('versioned saves', () => {
 
   it('reads an envelope back', async () => {
     const first = await loadWith({});
-    first.state.pearls = 9;
-    first.save();
+    first.update((d) => void (d.pearls = 9));
     const m = await loadWith({ 'pearl-dive-v1': JSON.parse(first.store.m.get('pearl-dive-v1')!) });
     expect(m.state.pearls).toBe(9);
   });
@@ -61,14 +59,21 @@ describe('versioned saves', () => {
     expect(m.state.pearls).toBe(0);
   });
 
+  it('update() changes the game and saves it in one step', async () => {
+    const m = await loadWith({});
+    m.update((d) => void d.fish.push({ id: 'clownfish', name: 'BOB' }));
+    expect(m.state.fish.at(-1)?.name).toBe('BOB');
+    expect(JSON.parse(m.store.m.get('pearl-dive-v1')!).data.fish.at(-1).name).toBe('BOB');
+  });
+
   it('tells listeners which slot was written', async () => {
     const m = await loadWith({});
     const seen: number[] = [];
     const off = m.onSaveChange((slot) => seen.push(slot));
-    m.save();
+    m.update((d) => void (d.pearls = 1));
     m.switchSlot(2);
     off();
-    m.save();
-    expect(seen).toEqual([0, 0, 2]); // save(), then switching writes the old slot and the new one
+    m.update((d) => void (d.pearls = 2));
+    expect(seen).toEqual([0, 0, 2]); // the update, then switching writes the old slot and the new one
   });
 });

@@ -3,7 +3,7 @@ import { DECOR, OUTFITS, PAINTS, W, numWord, decorById, speciesById, type DecorD
 import { audio } from '../audio';
 import { sellValue, tankScreens } from '../collection';
 import { goalInfo, goalKey, shouldNudge, type GoalKind } from '../goal';
-import { state, save } from '../save';
+import { state, update, type SaveData } from '../save';
 import { menuBar } from '../menubar';
 import { decorKey, outfitPose, paintedKey, subKey } from '../shopart';
 import { NAVY, PearlCounter, burst, fadeIn, fitScale, goto, homeButton, panel, pixelText, sparkle, tileBg } from '../ui';
@@ -17,7 +17,7 @@ interface Sale {
   price: number;
   tex: string;
   speech: string; // what the crab says when it is bought
-  onBought: () => void;
+  onBought: (draft: SaveData) => void; // runs inside the same save as the payment
 }
 
 const SLOT_Y = [103, 173];
@@ -216,13 +216,13 @@ export class ShopScene extends Phaser.Scene {
   private tapPaint(id: string): void {
     if (this.busy) return;
     const p = PAINTS.find((x) => x.id === id)!;
-    const apply = (): void => {
-      if (this.paintTarget === 'sub') state.subColor = id === 'yellow' ? '' : id;
-      else state.decorPaint[this.paintTarget] = id;
-      save();
+    const target = this.paintTarget;
+    const apply = (d: SaveData): void => {
+      if (target === 'sub') d.subColor = id === 'yellow' ? '' : id;
+      else d.decorPaint[target] = id;
     };
     if (state.paints.includes(id)) {
-      apply();
+      update(apply);
       audio.good();
       this.build();
       this.crabSays(`${p.name}!`);
@@ -237,9 +237,9 @@ export class ShopScene extends Phaser.Scene {
     this.offer({
       key: goalKey('paint', id), name: `${p.name} paint`, price: p.price, tex,
       speech: `Now you have ${p.name} paint!`,
-      onBought: () => {
-        state.paints.push(id);
-        apply();
+      onBought: (d) => {
+        d.paints.push(id);
+        apply(d);
       },
     });
   }
@@ -319,8 +319,10 @@ export class ShopScene extends Phaser.Scene {
     const o = OUTFITS.find((x) => x.id === id)!;
     const f = state.fish[this.fishSel];
     if (state.outfits.includes(id)) {
-      f.outfit = f.outfit === id ? undefined : id;
-      save();
+      update((d) => {
+        const fish = d.fish[this.fishSel];
+        fish.outfit = fish.outfit === id ? undefined : id;
+      });
       audio.good();
       this.build();
       this.crabSays(f.outfit ? `${f.name} looks great!` : `${f.name} took it off.`);
@@ -335,9 +337,9 @@ export class ShopScene extends Phaser.Scene {
     this.offer({
       key: goalKey('outfit', id), name: o.name, price: o.price, tex: o.tex,
       speech: `${state.fish[fishIdx].name} is wearing the ${o.name}!`,
-      onBought: () => {
-        state.outfits.push(id);
-        state.fish[fishIdx].outfit = id;
+      onBought: (d) => {
+        d.outfits.push(id);
+        d.fish[fishIdx].outfit = id;
       },
     });
   }
@@ -355,11 +357,11 @@ export class ShopScene extends Phaser.Scene {
     this.offer({
       key: goalKey('decor', def.id), name: def.name, price: def.price, tex: def.tex,
       speech: `You got a ${def.name}! It is in your tank!`,
-      onBought: () => this.placeDecor(def),
+      onBought: (d) => this.placeDecor(def, d),
     });
   }
 
-  private placeDecor(def: DecorDef): void {
+  private placeDecor(def: DecorDef, d: SaveData): void {
     // spread decorations over the whole tank: land in whichever screen has the fewest
     const screens = tankScreens(state.fish.length + state.decor.length + 1);
     const counts = Array.from({ length: screens }, (_v, s) => state.decor.filter((d) => Math.floor(d.x / 320) === s).length);
@@ -376,7 +378,7 @@ export class ShopScene extends Phaser.Scene {
       }
     }
     this.registry.set('focusPage', page); // the tank opens on it
-    state.decor.push({ id: def.id, x, y: def.surface ? 56 : 186 + Math.round(Math.random() * 12) });
+    d.decor.push({ id: def.id, x, y: def.surface ? 56 : 186 + Math.round(Math.random() * 12) });
   }
 
   // ------------------------------------------------------------------- sell
@@ -467,9 +469,10 @@ export class ShopScene extends Phaser.Scene {
     sell.on('pointerup', () => {
       if (this.completing || myId !== this.buyId || !state.decor[index]) return;
       this.completing = true;
-      state.decor.splice(index, 1);
-      state.pearls += value;
-      save();
+      update((d) => {
+        d.decor.splice(index, 1);
+        d.pearls += value;
+      });
       this.counter.setValue(state.pearls);
       audio.coin();
       sparkle(this, W / 2, 88, 10);
@@ -537,8 +540,7 @@ export class ShopScene extends Phaser.Scene {
     main.on('pointerup', () => {
       if (myId !== this.buyId) return;
       audio.tap();
-      state.goal = saving ? '' : key;
-      save();
+      update((d) => void (d.goal = saving ? '' : key));
       this.closeBuy();
       this.crabSays(saving ? `OK, you are not saving for the ${name}.` : `You are saving for the ${name}! You need ${numWord(need)} more. Let's go diving!`);
     });
@@ -694,10 +696,11 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     this.completing = true;
-    state.pearls = Math.max(0, state.pearls - sale.price);
-    sale.onBought();
-    if (state.goal === sale.key) state.goal = ''; // she got what she was saving for
-    save();
+    update((d) => {
+      d.pearls = Math.max(0, d.pearls - sale.price);
+      sale.onBought(d);
+      if (d.goal === sale.key) d.goal = ''; // she got what she was saving for
+    });
     this.counter.setValue(state.pearls);
     audio.fanfare();
     sparkle(this, W / 2, 88, 14);

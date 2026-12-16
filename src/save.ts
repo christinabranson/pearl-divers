@@ -89,8 +89,8 @@ function fresh(): SaveData {
 
 /** Erase the game in this slot (device settings are separate and untouched). */
 export function resetGame(): void {
-  const keep = { name: state.name };
-  Object.assign(state, fresh(), keep);
+  const keep = { name: live.name };
+  Object.assign(live, fresh(), keep);
   save();
 }
 
@@ -167,7 +167,16 @@ function load(): SaveData {
   return readSlot(activeSlot) ?? fresh();
 }
 
-export const state: SaveData = load();
+type DeepReadonly<T> = T extends (infer U)[]
+  ? readonly DeepReadonly<U>[]
+  : T extends object
+    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    : T;
+
+// The one live copy of the active slot. Everyone else sees it read-only: change it with
+// update(), which saves (and so tells sync) for you. A direct assignment will not compile.
+const live: SaveData = load();
+export const state: DeepReadonly<SaveData> = live;
 
 type ChangeListener = (slot: number) => void;
 const listeners = new Set<ChangeListener>();
@@ -189,8 +198,14 @@ function write(slot: number, d: SaveData): boolean {
   return true;
 }
 
-export function save(): void {
-  write(activeSlot, state);
+function save(): void {
+  write(activeSlot, live);
+}
+
+/** Change the active game, then save it. The only way to modify `state`. */
+export function update(change: (draft: SaveData) => void): void {
+  change(live);
+  save();
 }
 
 export const getActiveSlot = (): number => activeSlot;
@@ -206,7 +221,7 @@ export interface SlotSummary {
 /** What is in each slot (null = empty). The active slot is read live. */
 export function slotSummaries(): (SlotSummary | null)[] {
   return Array.from({ length: SLOT_COUNT }, (_, i) => {
-    const d = i === activeSlot ? state : readSlot(i);
+    const d = i === activeSlot ? live : readSlot(i);
     return d ? { name: d.name || `SLOT ${i + 1}`, custom: !!d.name, pearls: d.pearls, fish: d.fish.length, found: d.found.length } : null;
   });
 }
@@ -218,8 +233,7 @@ export const activeSlotName = (): string => state.name || `SLOT ${activeSlot + 1
 export function renameSlot(i: number, raw: string): boolean {
   const name = cleanName(raw);
   if (i === activeSlot) {
-    state.name = name;
-    save();
+    update((d) => void (d.name = name));
     return true;
   }
   const d = readSlot(i);
@@ -239,8 +253,8 @@ export function switchSlot(i: number): void {
   } catch {
     /* ignore */
   }
-  for (const k of Object.keys(state)) delete (state as unknown as Record<string, unknown>)[k];
-  Object.assign(state, next);
+  for (const k of Object.keys(live)) delete (live as unknown as Record<string, unknown>)[k];
+  Object.assign(live, next);
   save();
 }
 
@@ -249,7 +263,7 @@ export function copyToFreeSlot(): number | null {
   save();
   for (let i = 0; i < SLOT_COUNT; i++) {
     if (i !== activeSlot && readSlot(i) === null) {
-      const copy = { ...state, name: state.name ? cleanName(`${state.name.slice(0, 7).trim()} COPY`) : '' };
+      const copy = { ...live, name: live.name ? cleanName(`${live.name.slice(0, 7).trim()} COPY`) : '' };
       return write(i, copy) ? i : null;
     }
   }

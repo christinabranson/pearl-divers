@@ -3,7 +3,7 @@
 // gate; erasing a save needs a second, fresh problem.
 import Phaser from 'phaser';
 import { audio } from './audio';
-import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, renameSlot, resetGame, save, slotSummaries, state, switchSlot } from './save';
+import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, renameSlot, resetGame, slotSummaries, state, switchSlot, update } from './save';
 import { settings, saveSettings } from './settings';
 import { openNameEntry } from './keyboard';
 import { DIVE_LENGTHS } from './rounds';
@@ -61,8 +61,7 @@ export function openParentMenu(scene: Phaser.Scene, onReset: () => void): void {
     () => purple,
     () => {
       const i = DIVE_LENGTHS.indexOf(state.diveLength as (typeof DIVE_LENGTHS)[number]);
-      state.diveLength = DIVE_LENGTHS[(i + 1) % DIVE_LENGTHS.length];
-      save();
+      update((d) => void (d.diveLength = DIVE_LENGTHS[(i + 1) % DIVE_LENGTHS.length]));
     },
   );
 

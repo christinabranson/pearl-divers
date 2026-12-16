@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { TILE_W, W, decorById, outfitById, speciesById, type Species } from '../data';
 import { audio } from '../audio';
-import { state, save } from '../save';
+import { state, update } from '../save';
 import { menuBar } from '../menubar';
 import { goalInfo, pearlsToGo } from '../goal';
 import { decorKey, outfitPose, subKey } from '../shopart';
@@ -115,8 +115,7 @@ export class TankScene extends Phaser.Scene {
       this.arrows = { l: mk(10, 90), r: mk(W - 10, -90) };
     }
     if (this.screens > state.tankSeen) {
-      state.tankSeen = this.screens;
-      save();
+      update((d) => void (d.tankSeen = this.screens));
       this.time.delayedCall(data?.arrive ? 3200 : 1000, () => this.announceGrowth());
     }
 
@@ -211,9 +210,10 @@ export class TankScene extends Phaser.Scene {
       }
       const idx = obj.getData('decorIndex') as number;
       if (state.decor[idx]) {
-        state.decor[idx].x = Math.round(obj.x / (W / TILE_W));
-        state.decor[idx].y = Math.round(obj.y);
-        save();
+        update((d) => {
+          d.decor[idx].x = Math.round(obj.x / (W / TILE_W));
+          d.decor[idx].y = Math.round(obj.y);
+        });
       }
       if (!this.dragMoved) {
         const toy = this.toys.find((t) => t.img === obj);
@@ -445,8 +445,7 @@ export class TankScene extends Phaser.Scene {
     };
     btn(W / 2 - 50, 0x2b9a5a, 0x5fd18d, 0x186a3a, false, close);
     btn(W / 2 + 50, 0xb5532a, 0xe88a5a, 0x7a3418, true, () => {
-      state.goal = '';
-      save();
+      update((d) => void (d.goal = ''));
       close();
       this.goalChip();
       audio.speak(`OK, you are not saving for the ${name}.`);
@@ -460,8 +459,7 @@ export class TankScene extends Phaser.Scene {
       this.fishFull();
       return false;
     }
-    state.feedsLeft--;
-    save();
+    update((d) => void d.feedsLeft--);
     this.refreshFeedButton();
     return true;
   }
