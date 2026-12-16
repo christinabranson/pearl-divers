@@ -9,12 +9,15 @@ Solo project (Christina). Optimize for getting code out, not for process.
 - Don't ask permission for routine steps (editing, running tests, committing). Ask only for things that are hard to undo or genuinely ambiguous.
 - If the sandbox can't push (GitHub blocks it in some environments), commit locally and say so; Christina pushes.
 
+## Tooling
+- pnpm is the package manager (version pinned in `package.json`); do not use npm or commit a `package-lock.json`.
+
 ## Checks before committing
-- `npx tsc --noEmit` and `npm test` should pass. Fix failures rather than skipping tests.
-- Look at UI changes in the browser (`npm run build`, `npx vite preview`) when feasible.
+- `pnpm exec tsc --noEmit` and `pnpm test` should pass. Fix failures rather than skipping tests.
+- Look at UI changes in the browser (`pnpm build`, `pnpm preview`) when feasible.
 
 ## Deploying
-- Pushing to `main` runs `.github/workflows/pages.yml`, which tests, builds (`npm run single`) and deploys `dist/` to GitHub Pages. Nothing build-related is committed.
+- Pushing to `main` runs `.github/workflows/pages.yml`, which tests, builds (`pnpm single`) and deploys `dist/` to GitHub Pages. Nothing build-related is committed.
 - Requires Settings > Pages > Build and deployment > Source: "GitHub Actions".
 
 ## Project notes

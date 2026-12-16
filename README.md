@@ -7,11 +7,11 @@ characters are original and generated in code: **no image or audio assets**.
 ## Run
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
-npm test           # round-generation, skills and save unit tests
-npm run build      # production build -> dist/ (deploy to Vercel as a static site)
-npm run single     # one self-contained dist/index.html (easy to share/preview)
+pnpm install
+pnpm dev        # http://localhost:5173
+pnpm test       # round-generation, skills and save unit tests
+pnpm build      # production build -> dist/ (deploy to Vercel as a static site)
+pnpm single     # one self-contained dist/index.html (easy to share/preview)
 ```
 
 Add `?reset` to the URL to wipe the saved game.
