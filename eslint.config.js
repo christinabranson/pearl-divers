@@ -17,8 +17,6 @@ export default tseslint.config(
       '@typescript-eslint/no-floating-promises': 'error',
       // Phaser passes static helpers like Phaser.Geom.Circle.Contains as callbacks; they don't use `this`.
       '@typescript-eslint/unbound-method': 'off',
-      // Phaser passes static helpers like Phaser.Geom.Circle.Contains as callbacks; they don't use `this`.
-      '@typescript-eslint/unbound-method': 'off',
       // Guardrails against code that's hard to test. Known violations carry an eslint-disable with a TODO.
       complexity: ['error', 25],
       'max-depth': ['error', 4],
