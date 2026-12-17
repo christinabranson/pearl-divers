@@ -1,0 +1,6 @@
+# Block commits that contain secrets. Install with: brew install gitleaks
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "gitleaks not installed; skipping secret scan (brew install gitleaks). CI will still scan."
+  exit 0
+fi
+gitleaks git --staged --redact --verbose

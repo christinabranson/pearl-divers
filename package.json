@@ -7,12 +7,14 @@
     "build": "tsc --noEmit && vite build",
     "single": "tsc --noEmit && SINGLE=1 vite build",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prepare": "husky"
   },
   "dependencies": {
     "phaser": "^3.90.0"
   },
   "devDependencies": {
+    "husky": "^9.1.7",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vite-plugin-singlefile": "^2.3.4",
