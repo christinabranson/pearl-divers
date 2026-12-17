@@ -130,7 +130,7 @@ export class ShopScene extends Phaser.Scene {
       const img = this.add2(this.add.image(x, y, def.tex).setOrigin(0.5, 1).setScale(fitScale(this, def.tex, 54, 46, 1.7, 0.8)).setDepth(10));
       this.items.push({ def, img });
       img.setInteractive({ useHandCursor: true });
-      img.input!.hitArea.setTo(-10, -10, img.width + 20, img.height + 24);
+      (img.input!.hitArea as Phaser.Geom.Rectangle).setTo(-10, -10, img.width + 20, img.height + 24);
       img.on('pointerdown', () => this.tapItem(def, img));
       this.pearlsFor(x, y + 9, def.price, 0.85);
     });
@@ -400,7 +400,7 @@ export class ShopScene extends Phaser.Scene {
       const tex = decorKey(this, def.id, def.tex);
       const img = this.add2(this.add.image(x, y, tex).setOrigin(0.5, 1).setScale(fitScale(this, tex, 54, 46, 1.7, 0.8)).setDepth(10));
       img.setInteractive({ useHandCursor: true });
-      img.input!.hitArea.setTo(-10, -10, img.width + 20, img.height + 24);
+      (img.input!.hitArea as Phaser.Geom.Rectangle).setTo(-10, -10, img.width + 20, img.height + 24);
       img.on('pointerdown', () => this.tapSell(index));
       this.pearlsFor(x, y + 9, sellValue(def.price), 0.85);
     });

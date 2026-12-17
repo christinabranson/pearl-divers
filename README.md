@@ -10,6 +10,7 @@ characters are original and generated in code: **no image or audio assets**.
 pnpm install
 pnpm dev        # http://localhost:5173
 pnpm test       # round-generation, skills and save unit tests
+pnpm lint       # ESLint (also runs on staged files in the pre-commit hook, and in CI)
 pnpm build      # production build -> dist/ (deploy to Vercel as a static site)
 pnpm single     # one self-contained dist/index.html (easy to share/preview)
 ```

@@ -21,7 +21,7 @@ const isEnvelope = (x: unknown): x is Envelope<unknown> =>
  * Returns null if the data is from a newer version than this build understands, so an old
  * build never loads (and then overwrites) a save it cannot read.
  */
-export function unwrap(raw: unknown, current: number, migrations: Migrations, bare = 1): unknown | null {
+export function unwrap(raw: unknown, current: number, migrations: Migrations, bare = 1): unknown {
   let v = bare;
   let data = raw;
   if (isEnvelope(raw)) {

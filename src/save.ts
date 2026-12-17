@@ -96,11 +96,11 @@ export function resetGame(): void {
 
 /** Upper-case letters, digits and spaces only (all the pixel font can draw), trimmed and capped. */
 export function cleanName(raw: unknown): string {
-  return String(raw ?? '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
+  return (typeof raw === 'string' || typeof raw === 'number' ? String(raw) : '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
 }
 
 function normalize(parsed: Partial<SaveData>): SaveData {
-  const merged = { ...fresh(), ...parsed } as SaveData;
+  const merged = { ...fresh(), ...parsed };
   merged.skills = cleanSkills(parsed.skills);
   merged.age = cleanAge(merged.age);
   merged.auto = merged.auto !== false;

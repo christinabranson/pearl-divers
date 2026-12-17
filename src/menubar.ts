@@ -1,7 +1,7 @@
 // A classic-Mac style menu bar along the top of every screen: PARENTS (every grown-up setting plus the
 // saves), SOUND and the name of the save being played. PARENTS sits behind the grown-ups math gate,
 // which stays unlocked for 30 seconds once solved.
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { audio } from './audio';
 import { W } from './data';
 import { menusUnlocked, openMathGate } from './gate';

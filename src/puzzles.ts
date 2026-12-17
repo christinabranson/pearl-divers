@@ -1,5 +1,5 @@
 // Parents' puzzle settings: pick an age group, then switch single skills on or off and nudge their levels.
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { audio } from './audio';
 import { W } from './data';
 import { state, update } from './save';

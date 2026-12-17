@@ -1,7 +1,7 @@
 // Parent menu: pick a voice, turn calm mode on, manage save slots, or start over.
 // It opens only after holding the pearl counter AND solving the grown-ups math
 // gate; erasing a save needs a second, fresh problem.
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { audio } from './audio';
 import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, renameSlot, resetGame, slotSummaries, state, switchSlot, update } from './save';
 import { settings, saveSettings } from './settings';

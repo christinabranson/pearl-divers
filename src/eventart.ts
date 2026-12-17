@@ -1,5 +1,5 @@
 // Pixel art for the random sea events, drawn in code like the rest of the game.
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 
 const INK = '#14243d';
 

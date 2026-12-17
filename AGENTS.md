@@ -14,7 +14,8 @@ Solo project (Christina). Optimize for getting code out, not for process.
 - Gitleaks (a system binary, not an npm dependency) scans staged changes in a Husky pre-commit hook (`brew install gitleaks`; the hook is installed by `pnpm install`) and again in CI (`.github/workflows/gitleaks.yml`). Allowlist false positives in `.gitleaks.toml`; don't bypass with `--no-verify`.
 
 ## Checks before committing
-- `pnpm exec tsc --noEmit` and `pnpm test` should pass. Fix failures rather than skipping tests.
+- ESLint is configured in `eslint.config.js` (typescript-eslint, type-aware). `typescript` is aliased to `@typescript/typescript6` so typescript-eslint works; `tsc` still comes from `@typescript/native` (TS 7). Don't bump `typescript` back to 7 until typescript-eslint supports it.
+- `pnpm lint`, `pnpm exec tsc --noEmit` and `pnpm test` should pass. A Husky pre-commit hook lints staged files; CI (`.github/workflows/ci.yml`) runs all three on every push. Fix failures rather than skipping tests.
 - Look at UI changes in the browser (`pnpm build`, `pnpm preview`) when feasible.
 
 ## Deploying

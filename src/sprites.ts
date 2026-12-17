@@ -1,7 +1,7 @@
 // All art is generated in code as pixel grids, so the game has no image assets.
 // Every sprite is drawn at native low-res and scaled up with nearest-neighbor
 // filtering, which gives the chunky 90s look.
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { COLORS, DECOR, SHAPES, ALL_SPECIES, TILE_W, H, type Pal, type Species } from './data';
 import { DECOR_ART, FISH_ART } from './fishart';
 
@@ -39,7 +39,7 @@ function rnd(i: number): number {
 export class Grid {
   c: Col[];
   constructor(public w: number, public h: number) {
-    this.c = new Array(w * h).fill(null);
+    this.c = new Array<Col>(w * h).fill(null);
   }
   set(x: number, y: number, col: Col): void {
     x = Math.round(x);

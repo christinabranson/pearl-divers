@@ -335,7 +335,7 @@ export class TankScene extends Phaser.Scene {
     const img = this.add.image(x, arriving ? -20 : y, `fish_${sp.id}`).setScale(base);
     img.setDepth(onSand ? 8 : 10);
     img.setInteractive({ useHandCursor: true });
-    img.input!.hitArea.setTo(-6, -6, img.width + 12, img.height + 12);
+    (img.input!.hitArea as Phaser.Geom.Rectangle).setTo(-6, -6, img.width + 12, img.height + 12);
     const c: Critter = {
       sp, name, img, tx: x, ty: y,
       speed: onSand ? 12 : sp.swim === 'float' ? 9 : (16 + Math.random() * 14) * sp.pace,
