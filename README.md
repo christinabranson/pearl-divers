@@ -7,14 +7,22 @@ characters are original and generated in code: **no image or audio assets**.
 ## Run
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
-npm test           # round-generation, skills and save unit tests
-npm run build      # production build -> dist/ (deploy to Vercel as a static site)
-npm run single     # one self-contained dist/index.html (easy to share/preview)
+pnpm install
+pnpm dev        # http://localhost:5173
+pnpm test       # round-generation, skills and save unit tests
+pnpm lint       # ESLint (also runs on staged files in the pre-commit hook, and in CI)
+pnpm build      # production build -> dist/ (deploy to Vercel as a static site)
+pnpm single     # one self-contained dist/index.html (easy to share/preview)
 ```
 
 Add `?reset` to the URL to wipe the saved game.
+
+**Prerequisite: Gitleaks.** Commits are scanned for secrets by a Husky pre-commit hook
+(installed automatically by `pnpm install`) that needs the `gitleaks` binary on your
+machine: `brew install gitleaks` (or grab a release from
+https://github.com/gitleaks/gitleaks/releases). Without it the hook prints a warning and
+skips the scan. CI scans every push too (`.github/workflows/gitleaks.yml`); allowlist
+false positives in `.gitleaks.toml`.
 
 **Voice:** prompts use the device's built-in speech. The game picks the most natural
 English voice available (`src/voice.ts`). Parents can **hold the speaker button in
@@ -114,7 +122,7 @@ starting the Dive scene.
 
 ## Deploying
 
-The site is served from the `docs/` folder on `main` (Settings → Pages → Deploy from a branch → `main` / `/docs`). After changing the game, run `npm run pages` and commit the updated `docs/index.html`. `npm run pages` also copies the install files (manifest, icons, `sw.js`) next to it, which makes the game installable on Android (Chrome menu → Install app) and playable offline. Bump `CACHE` in `public/sw.js` if you ever need to force-refresh the offline cache.
+Pushing to `main` runs the GitHub Actions workflow (`.github/workflows/pages.yml`), which runs the tests, builds one self-contained `dist/index.html` plus the install files (manifest, icons, `sw.js`) and publishes it to GitHub Pages (Settings → Pages → Source: GitHub Actions). Those install files make the game installable on Android (Chrome menu → Install app) and playable offline. Bump `CACHE` in `public/sw.js` if you ever need to force-refresh the offline cache.
 
 ## Screen shape
 

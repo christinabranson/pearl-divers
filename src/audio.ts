@@ -1,6 +1,6 @@
 // Tiny sound engine: synthesized sfx + a soft generative loop + browser speech.
 // Everything is generated at runtime, so there are no audio files to ship.
-import { state, save } from './save';
+import { settings, saveSettings } from './settings';
 import { rankVoices } from './voice';
 
 // Stop the music if nobody has touched the screen for this long (tablet left on, screen still lit).
@@ -20,7 +20,7 @@ class AudioSys {
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = state.muted ? 0 : 0.8;
+      this.master.gain.value = settings.muted ? 0 : 0.8;
       this.master.connect(this.ctx.destination);
       this.pickVoice();
       if ('speechSynthesis' in window) {
@@ -50,12 +50,12 @@ class AudioSys {
   }
 
   get muted(): boolean {
-    return state.muted;
+    return settings.muted;
   }
 
   setMuted(m: boolean): void {
-    state.muted = m;
-    save();
+    settings.muted = m;
+    saveSettings();
     if (this.master) this.master.gain.value = m ? 0 : 0.8;
     if (m && 'speechSynthesis' in window) window.speechSynthesis.cancel();
   }
@@ -67,7 +67,7 @@ class AudioSys {
 
   private pickVoice(): void {
     const list = this.candidates();
-    this.voice = list.find((v) => v.name === state.voice) ?? list[0] ?? null;
+    this.voice = list.find((v) => v.name === settings.voice) ?? list[0] ?? null;
   }
 
   /** Parent shortcut: switch to the next good voice and say hello in it. */
@@ -76,15 +76,15 @@ class AudioSys {
     if (!list.length) return null;
     const i = list.findIndex((v) => v === this.voice);
     this.voice = list[(i + 1) % list.length];
-    state.voice = this.voice.name;
-    save();
+    settings.voice = this.voice.name;
+    saveSettings();
     const who = this.voice.name.replace(/\(.*?\)|microsoft|google|online|natural/gi, '').trim() || 'your helper';
     this.speak(`Hi! I'm ${who}. Let's go diving!`);
     return this.voice.name;
   }
 
   speak(text: string): void {
-    if (state.muted || !('speechSynthesis' in window)) return;
+    if (settings.muted || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
@@ -191,7 +191,7 @@ class AudioSys {
     if (this.musicTimer || !this.ctx) return;
     const penta = [262, 294, 330, 392, 440, 523, 587];
     this.musicTimer = window.setInterval(() => {
-      if (!this.ctx || this.ctx.state !== 'running' || state.muted) return;
+      if (!this.ctx || this.ctx.state !== 'running' || settings.muted) return;
       this.step++;
       if (this.step % 8 === 0) this.tone(131, 1.6, 'triangle', 0.05);
       if (Math.random() < 0.7) {

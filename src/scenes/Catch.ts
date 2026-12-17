@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { FISH_NAMES, W, numWord, type Species } from '../data';
 import { REPEAT_PEARLS, isNewCatch, pickCatch } from '../collection';
 import { audio } from '../audio';
-import { state, save } from '../save';
+import { state, update } from '../save';
 import { ambientBubbles, burst, fadeIn, fitScale, goto, ox, panel, pixelText, sparkle, tileBg } from '../ui';
 
 function newName(): string {
@@ -93,10 +93,11 @@ export class CatchScene extends Phaser.Scene {
     }
     const name = newName();
     this.clearSub();
-    state.found.push(sp.id);
-    state.fish.push({ id: sp.id, name });
+    update((d) => {
+      d.found.push(sp.id);
+      d.fish.push({ id: sp.id, name });
+    });
     this.added = true;
-    save();
     audio.fanfare();
     audio.speak(`You caught a ${sp.name}! ${sp.letter}! Its name is ${name}.`);
 
@@ -118,9 +119,8 @@ export class CatchScene extends Phaser.Scene {
   private revealRepeat(sp: Species): void {
     const n = REPEAT_PEARLS[sp.rarity];
     this.clearSub();
-    state.pearls += n;
+    update((d) => void (d.pearls += n));
     this.added = false;
-    save();
     audio.fanfare();
     audio.speak(`You already have a ${sp.name}! Here are ${numWord(n)} pearls!`);
 

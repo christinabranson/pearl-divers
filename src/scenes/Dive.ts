@@ -11,7 +11,8 @@ import { audio } from '../audio';
 import { FEEDS_PER_DIVE } from '../collection';
 import { planEvent, type EventKind, type EventPlan } from '../eventplan';
 import { playEvent } from '../events';
-import { state, save } from '../save';
+import { state, update } from '../save';
+import { settings } from '../settings';
 import { menuBar } from '../menubar';
 import { subKey } from '../shopart';
 import {
@@ -76,7 +77,7 @@ export class DiveScene extends Phaser.Scene {
     this.idx = 0;
     // debug/test hook: window.__pearlEvent = 'shark' | 'kraken' | 'boat' | 'surprise' forces one at the first breather
     const forcedEvent = (window as unknown as { __pearlEvent?: EventKind }).__pearlEvent;
-    this.eventPlan = forcedEvent ? { at: 1, kind: forcedEvent } : planEvent(state.calm, lastEvent);
+    this.eventPlan = forcedEvent ? { at: 1, kind: forcedEvent } : planEvent(settings.calm, lastEvent);
     this.missesLog = [];
     this.bubbles = [];
     this.progress = [];
@@ -235,11 +236,14 @@ export class DiveScene extends Phaser.Scene {
         const id = skillOf(kind as Round['kind']);
         bySkill.set(id, [...(bySkill.get(id) ?? []), this.missesLog[i] ?? 0]);
       });
-      for (const [id, misses] of bySkill) state.skills[id] = adaptSkill(state.skills[id], misses);
+      update((d) => {
+        for (const [id, misses] of bySkill) d.skills[id] = adaptSkill(d.skills[id], misses);
+      });
     }
-    state.dives++;
-    state.feedsLeft = FEEDS_PER_DIVE; // hungry again after a dive
-    save();
+    update((d) => {
+      d.dives++;
+      d.feedsLeft = FEEDS_PER_DIVE; // hungry again after a dive
+    });
     this.clearRound();
     audio.fanfare();
     audio.speak('You finished your dive! Great job!');
@@ -330,8 +334,7 @@ export class DiveScene extends Phaser.Scene {
   }
 
   private flyPearl(x: number, y: number): void {
-    state.pearls++;
-    save();
+    update((d) => void d.pearls++);
     audio.coin();
     const p = this.add.image(x, y, 'pearl').setScale(2.4).setDepth(60);
     this.tweens.add({

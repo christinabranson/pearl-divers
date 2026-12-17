@@ -1,6 +1,6 @@
 // A little on-screen keyboard (letters, digits, space) for naming a save. It works on a
 // tablet with no keyboard, and a real keyboard works too.
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { audio } from './audio';
 import { W } from './data';
 import { MAX_NAME, cleanName } from './save';

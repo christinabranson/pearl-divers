@@ -2,6 +2,8 @@ import { STARTER_FISH, FISH_NAMES, SPECIES, speciesById } from './data';
 import { FEEDS_PER_DIVE } from './collection';
 import { DEFAULT_DIVE_LENGTH, cleanDiveLength } from './rounds';
 import { DEFAULT_AGE, cleanAge, cleanSkills, migrateOldLevel, presetSkills, type AgeSetting, type Skills } from './skills';
+import { adoptLegacySettings } from './settings';
+import { wrap, unwrap, isEnvelope, type Migrations } from './platform/envelope';
 
 export const MAX_NAME = 12;
 
@@ -14,12 +16,9 @@ export interface SaveData {
   age: AgeSetting; // parents: the age group the puzzle skills were last set from ('custom' once changed by hand)
   skills: Skills; // parents: which puzzle skills are on, and the level of each (per save)
   auto: boolean; // parents: let each skill's level rise and fall with how she does
-  muted: boolean;
-  calm: boolean; // parents: no big sea creatures (shark, kraken) in the random events
   dives: number;
   goal: string; // what she is saving for, e.g. 'decor:castle' ('' = nothing)
   feedsLeft: number; // feeds left before the fish are full (refilled by finishing a dive)
-  voice: string; // preferred speech voice name ('' = automatic)
   tankSeen: number; // widest tank (in screens) she has been shown, to celebrate growth once
   found: string[]; // every collectable species she has ever caught (the fish book)
   paints: string[]; // paint colors she has bought (ids from PAINTS)
@@ -29,7 +28,35 @@ export interface SaveData {
 }
 
 // Four save slots. Slot 1 keeps the original key, so a game saved before slots
-// existed is simply slot 1. Voice and sound settings are shared by every slot.
+// existed is simply slot 1. Voice, sound and calm mode are device settings (see settings.ts).
+//
+// Each slot is stored as a versioned envelope { v, data } (see platform/envelope.ts).
+// Bump SAVE_VERSION and add a step to MIGRATIONS whenever the shape of SaveData needs a real
+// transform; normalize() below only heals values and fills in missing fields.
+export const SAVE_VERSION = 2;
+
+/** v1 -> v2: puzzle skills replaced the single level; voice/sound/calm moved to device settings. */
+function migrateV1(d: unknown): unknown {
+  const old: Record<string, unknown> = d && typeof d === 'object' && !Array.isArray(d) ? { ...(d as Record<string, unknown>) } : {};
+  if (old.skills === undefined) {
+    const m = migrateOldLevel(old.level, old.difficulty);
+    old.skills = m.skills;
+    old.age = m.age;
+  }
+  for (const k of ['level', 'difficulty', 'streak', 'struggle', 'voice', 'muted', 'calm']) delete old[k];
+  return old;
+}
+
+export const MIGRATIONS: Migrations = { 1: migrateV1 };
+
+/** Bring stored data of any version to a clean current SaveData (null if unreadable or from a newer build). */
+export function decode(raw: unknown): SaveData | null {
+  const data = unwrap(raw, SAVE_VERSION, MIGRATIONS);
+  return data === null ? null : normalize(data as Partial<SaveData>);
+}
+
+export const encode = (d: SaveData): string => JSON.stringify(wrap(SAVE_VERSION, d));
+
 const KEY = 'pearl-dive-v1';
 const ACTIVE_KEY = 'pearl-dive-slot';
 export const SLOT_COUNT = 4;
@@ -48,12 +75,9 @@ function fresh(): SaveData {
     age: DEFAULT_AGE,
     skills: presetSkills(DEFAULT_AGE),
     auto: true,
-    muted: false,
-    calm: false,
     dives: 0,
     goal: '',
     feedsLeft: FEEDS_PER_DIVE,
-    voice: '',
     tankSeen: 1,
     found: [...STARTER_FISH],
     paints: ['yellow'],
@@ -63,32 +87,23 @@ function fresh(): SaveData {
   };
 }
 
-/** Erase everything except her voice and sound settings. */
+/** Erase the game in this slot (device settings are separate and untouched). */
 export function resetGame(): void {
-  const keep = { voice: state.voice, muted: state.muted, calm: state.calm, name: state.name };
-  Object.assign(state, fresh(), keep);
+  const keep = { name: live.name };
+  Object.assign(live, fresh(), keep);
   save();
 }
 
 /** Upper-case letters, digits and spaces only (all the pixel font can draw), trimmed and capped. */
 export function cleanName(raw: unknown): string {
-  return String(raw ?? '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
+  return (typeof raw === 'string' || typeof raw === 'number' ? String(raw) : '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
 }
 
 function normalize(parsed: Partial<SaveData>): SaveData {
-  const merged = { ...fresh(), ...parsed } as SaveData;
-  // saves from before puzzle skills had one level and an easier/auto/harder nudge
-  const old = parsed as { level?: unknown; difficulty?: unknown; skills?: unknown };
-  if (old.skills === undefined) {
-    const m = migrateOldLevel(old.level, old.difficulty);
-    merged.skills = m.skills;
-    merged.age = m.age;
-  } else {
-    merged.skills = cleanSkills(old.skills);
-    merged.age = cleanAge(merged.age);
-  }
+  const merged = { ...fresh(), ...parsed };
+  merged.skills = cleanSkills(parsed.skills);
+  merged.age = cleanAge(merged.age);
   merged.auto = merged.auto !== false;
-  for (const k of ['level', 'difficulty', 'streak', 'struggle']) delete (merged as unknown as Record<string, unknown>)[k];
   // drop anything referring to species we no longer have
   merged.name = cleanName(merged.name);
   merged.diveLength = cleanDiveLength(merged.diveLength);
@@ -111,10 +126,19 @@ function normalize(parsed: Partial<SaveData>): SaveData {
   return merged;
 }
 
+// Slots holding a save this build cannot read (written by a newer build). They must never be
+// overwritten, copied over or offered as empty: a player who opens an older cached build would
+// otherwise lose their progress. Filled in by readSlot, checked by write.
+const locked = new Set<number>();
+
 function readSlot(i: number): SaveData | null {
+  locked.delete(i);
   try {
     const raw = localStorage.getItem(slotKey(i));
-    return raw ? normalize(JSON.parse(raw) as Partial<SaveData>) : null;
+    if (!raw) return null;
+    const d = decode(JSON.parse(raw));
+    if (d === null) locked.add(i);
+    return d;
   } catch {
     return null;
   }
@@ -129,6 +153,21 @@ function readActive(): number {
   }
 }
 
+/** One-time safety copy of each slot still in the pre-envelope format, taken before anything can save over it. */
+function backupLegacySaves(): void {
+  for (let i = 0; i < SLOT_COUNT; i++) {
+    try {
+      const key = slotKey(i);
+      const raw = localStorage.getItem(key);
+      if (!raw || isEnvelope(JSON.parse(raw)) || localStorage.getItem(`${key}-backup-v1`) !== null) continue;
+      localStorage.setItem(`${key}-backup-v1`, raw);
+    } catch {
+      /* storage unavailable or full: skip, the upgrade must not depend on it */
+    }
+  }
+}
+backupLegacySaves();
+
 let activeSlot = readActive();
 
 function load(): SaveData {
@@ -139,17 +178,59 @@ function load(): SaveData {
   } catch {
     /* storage unavailable */
   }
-  return readSlot(activeSlot) ?? fresh();
+  // saves from before settings were split out: adopt the active slot's voice/sound/calm once
+  try {
+    const raw = localStorage.getItem(slotKey(activeSlot));
+    if (raw) {
+      const p = JSON.parse(raw) as Record<string, unknown>;
+      adoptLegacySettings((p && 'data' in p ? p.data : p) as Record<string, never>);
+    }
+  } catch {
+    /* unreadable: nothing to adopt */
+  }
+  return readSlot(activeSlot) ?? fresh(); // if the slot is locked this plays unsaved rather than overwrite it
 }
 
-export const state: SaveData = load();
+type DeepReadonly<T> = T extends (infer U)[]
+  ? readonly DeepReadonly<U>[]
+  : T extends object
+    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    : T;
 
-export function save(): void {
+// The one live copy of the active slot. Everyone else sees it read-only: change it with
+// update(), which saves (and so tells sync) for you. A direct assignment will not compile.
+const live: SaveData = load();
+export const state: DeepReadonly<SaveData> = live;
+
+type ChangeListener = (slot: number) => void;
+const listeners = new Set<ChangeListener>();
+
+/** Be told whenever a slot is written (the hook cloud sync attaches to). Returns an unsubscribe. */
+export function onSaveChange(fn: ChangeListener): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+const emit = (slot: number): void => listeners.forEach((fn) => fn(slot));
+
+function write(slot: number, d: SaveData): boolean {
+  if (locked.has(slot)) return false;
   try {
-    localStorage.setItem(slotKey(activeSlot), JSON.stringify(state));
+    localStorage.setItem(slotKey(slot), encode(d));
   } catch {
-    /* ignore */
+    return false;
   }
+  emit(slot);
+  return true;
+}
+
+function save(): void {
+  write(activeSlot, live);
+}
+
+/** Change the active game, then save it. The only way to modify `state`. */
+export function update(change: (draft: SaveData) => void): void {
+  change(live);
+  save();
 }
 
 export const getActiveSlot = (): number => activeSlot;
@@ -160,12 +241,14 @@ export interface SlotSummary {
   pearls: number;
   fish: number;
   found: number;
+  locked?: true; // holds a save from a newer build: shown as taken, can't be opened or changed
 }
 
 /** What is in each slot (null = empty). The active slot is read live. */
 export function slotSummaries(): (SlotSummary | null)[] {
   return Array.from({ length: SLOT_COUNT }, (_, i) => {
-    const d = i === activeSlot ? state : readSlot(i);
+    const d = i === activeSlot ? live : readSlot(i);
+    if (locked.has(i)) return { name: `SLOT ${i + 1}`, custom: false, pearls: 0, fish: 0, found: 0, locked: true };
     return d ? { name: d.name || `SLOT ${i + 1}`, custom: !!d.name, pearls: d.pearls, fish: d.fish.length, found: d.found.length } : null;
   });
 }
@@ -177,35 +260,30 @@ export const activeSlotName = (): string => state.name || `SLOT ${activeSlot + 1
 export function renameSlot(i: number, raw: string): boolean {
   const name = cleanName(raw);
   if (i === activeSlot) {
-    state.name = name;
-    save();
+    update((d) => void (d.name = name));
     return true;
   }
   const d = readSlot(i);
   if (!d) return false;
   d.name = name;
-  try {
-    localStorage.setItem(slotKey(i), JSON.stringify(d));
-  } catch {
-    return false;
-  }
-  return true;
+  return write(i, d);
 }
 
 /** Switch to another slot (starting a fresh game there if it is empty). */
 export function switchSlot(i: number): void {
   if (i === activeSlot || i < 0 || i >= SLOT_COUNT) return;
+  const stored = readSlot(i);
+  if (locked.has(i)) return;
   save();
-  const keep = { voice: state.voice, muted: state.muted, calm: state.calm };
-  const next = { ...(readSlot(i) ?? fresh()), ...keep };
+  const next = stored ?? fresh();
   activeSlot = i;
   try {
     localStorage.setItem(ACTIVE_KEY, String(i));
   } catch {
     /* ignore */
   }
-  for (const k of Object.keys(state)) delete (state as unknown as Record<string, unknown>)[k];
-  Object.assign(state, next);
+  for (const k of Object.keys(live)) delete (live as unknown as Record<string, unknown>)[k];
+  Object.assign(live, next);
   save();
 }
 
@@ -213,14 +291,9 @@ export function switchSlot(i: number): void {
 export function copyToFreeSlot(): number | null {
   save();
   for (let i = 0; i < SLOT_COUNT; i++) {
-    if (i !== activeSlot && readSlot(i) === null) {
-      try {
-        const copy = { ...state, name: state.name ? cleanName(`${state.name.slice(0, 7).trim()} COPY`) : '' };
-        localStorage.setItem(slotKey(i), JSON.stringify(copy));
-        return i;
-      } catch {
-        return null;
-      }
+    if (i !== activeSlot && readSlot(i) === null && !locked.has(i)) {
+      const copy = { ...live, name: live.name ? cleanName(`${live.name.slice(0, 7).trim()} COPY`) : '' };
+      return write(i, copy) ? i : null;
     }
   }
   return null;

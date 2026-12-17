@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeRound, makeFreshRound, roundSig, midDiveShift, planDive, cleanDiveLength, DIVE_LENGTHS, type Level } from '../src/rounds';
-import { ALL_KINDS, skillOf, kindsFor, SKILL_IDS, MAX_LEVEL } from '../src/skills';
+import { skillOf } from '../src/skills';
 
 // seeded rng so failures are reproducible
 function rng(seed: number) {

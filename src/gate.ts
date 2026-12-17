@@ -1,7 +1,7 @@
 // The grown-ups gate: a math problem on a keypad. Parent settings and anything
 // destructive (starting over) sit behind it. A toddler can poke the keys, but
 // she can't solve "47 + 38", and three misses lock the gate for a minute.
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { audio } from './audio';
 import { W } from './data';
 import { makeProblem } from './problem';

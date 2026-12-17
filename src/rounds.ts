@@ -241,6 +241,7 @@ function cfgFor(level: number) {
   return o;
 }
 
+// eslint-disable-next-line complexity -- TODO: known debt, refactor
 export function makeRound(kind: RoundKind, askedLevel: number, rng: Rng = Math.random): Round {
   const level = Math.max(askedLevel, MIN_LEVEL[kind] ?? 1);
   const cfg = cfgFor(level);

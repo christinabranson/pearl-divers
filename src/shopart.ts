@@ -1,5 +1,5 @@
 // Pixel art for the shop's extra decor, toys and outfits, plus paint (recoloring) helpers.
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { Px } from './eventart';
 import { paintById } from './data';
 import { state } from './save';

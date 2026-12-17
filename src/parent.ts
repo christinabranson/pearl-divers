@@ -1,9 +1,10 @@
 // Parent menu: pick a voice, turn calm mode on, manage save slots, or start over.
 // It opens only after holding the pearl counter AND solving the grown-ups math
 // gate; erasing a save needs a second, fresh problem.
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { audio } from './audio';
-import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, renameSlot, resetGame, save, slotSummaries, state, switchSlot } from './save';
+import { SLOT_COUNT, copyToFreeSlot, getActiveSlot, renameSlot, resetGame, slotSummaries, state, switchSlot, update } from './save';
+import { settings, saveSettings } from './settings';
 import { openNameEntry } from './keyboard';
 import { DIVE_LENGTHS } from './rounds';
 import { openPuzzleSettings, puzzleSummary } from './puzzles';
@@ -60,15 +61,14 @@ export function openParentMenu(scene: Phaser.Scene, onReset: () => void): void {
     () => purple,
     () => {
       const i = DIVE_LENGTHS.indexOf(state.diveLength as (typeof DIVE_LENGTHS)[number]);
-      state.diveLength = DIVE_LENGTHS[(i + 1) % DIVE_LENGTHS.length];
-      save();
+      update((d) => void (d.diveLength = DIVE_LENGTHS[(i + 1) % DIVE_LENGTHS.length]));
     },
   );
 
   // calm mode: no big sea creatures (shark, kraken) in the random events
-  row(112, 'CALM MODE', () => 'NO BIG SHARKS OR KRAKENS', () => (state.calm ? 'ON' : 'OFF'), () => (state.calm ? green : [0x6a4a8a, 0x9a7ac0, 0x42285a]), () => {
-    state.calm = !state.calm;
-    save();
+  row(112, 'CALM MODE', () => 'NO BIG SHARKS OR KRAKENS', () => (settings.calm ? 'ON' : 'OFF'), () => (settings.calm ? green : [0x6a4a8a, 0x9a7ac0, 0x42285a]), () => {
+    settings.calm = !settings.calm;
+    saveSettings();
   });
 
   row(140, 'VOICE', () => 'TRY THE NEXT VOICE', () => 'NEXT', () => blue, () => { audio.nextVoice(); });
@@ -107,7 +107,9 @@ function openSaves(scene: Phaser.Scene, onSwitch: () => void, onBack: () => void
         : s ? panel(scene, 262, 29, 0x2b6cb0, 0x63a4e8, 0x174a82)
           : panel(scene, 262, 29, 0x10294a, 0x1a3a64, 0x0a1a30),
     );
-    if (s) {
+    if (s?.locked) {
+      c.add(pixelText(scene, `${i + 1}  NEWER GAME`, 0, 0, 2, 0xffd0d0, null));
+    } else if (s) {
       // name on top, what is in the save underneath
       const name = pixelText(scene, s.name, 0, -5, 2, 0xffffff);
       name.x = -124 + name.width / 2;
@@ -130,7 +132,7 @@ function openSaves(scene: Phaser.Scene, onSwitch: () => void, onBack: () => void
       close();
       onSwitch();
     });
-    if (s) {
+    if (s && !s.locked) {
       // RENAME: a small tile on the right of the row (sits above the row, so it gets the tap)
       const r = scene.add.container(W / 2 + 104, y).setDepth(204);
       r.add(panel(scene, 44, 21, 0x6a3fb0, 0xa57be8, 0x44287a));

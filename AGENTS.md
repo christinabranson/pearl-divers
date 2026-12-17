@@ -9,16 +9,19 @@ Solo project (Christina). Optimize for getting code out, not for process.
 - Don't ask permission for routine steps (editing, running tests, committing). Ask only for things that are hard to undo or genuinely ambiguous.
 - If the sandbox can't push (GitHub blocks it in some environments), commit locally and say so; Christina pushes.
 
+## Tooling
+- pnpm is the package manager (version pinned in `package.json`); do not use npm or commit a `package-lock.json`.
+- Gitleaks (a system binary, not an npm dependency) scans staged changes in a Husky pre-commit hook (`brew install gitleaks`; the hook is installed by `pnpm install`) and again in CI (`.github/workflows/gitleaks.yml`). Allowlist false positives in `.gitleaks.toml`; don't bypass with `--no-verify`.
+
 ## Checks before committing
-- `npx tsc --noEmit` and `npm test` should pass. Fix failures rather than skipping tests.
-- Look at UI changes in the browser (`npm run build`, `npx vite preview`) when feasible.
+- ESLint is configured in `eslint.config.js` (typescript-eslint, type-aware). `typescript` is aliased to `@typescript/typescript6` so typescript-eslint works; `tsc` still comes from `@typescript/native` (TS 7). Don't bump `typescript` back to 7 until typescript-eslint supports it.
+- `complexity` (max 25) and `max-depth` (max 4) are errors. Known violations have `eslint-disable-next-line ... -- TODO: known debt`; grep for that to find refactor targets, and don't add new ones.
+- `pnpm lint`, `pnpm exec tsc --noEmit` and `pnpm test` should pass. A Husky pre-commit hook lints staged files; CI (`.github/workflows/ci.yml`) runs all three on every push. Fix failures rather than skipping tests.
+- Look at UI changes in the browser (`pnpm build`, `pnpm preview`) when feasible.
 
 ## Deploying
-- The site is served from the committed `docs/` folder (GitHub Pages, `/docs` on `main`), so code changes do not appear until `docs/` is rebuilt.
-- Rebuild with `npm run pages`. Do this before opening a PR and before any push, and commit the result.
-- A `pre-push` hook (`.githooks/pre-push`, enabled by `npm install` via the `prepare` script, or `git config core.hooksPath .githooks`) does it automatically: it rebuilds, and if `docs/` changed it commits "Rebuild docs" and stops the push so you push again. `SKIP_DOCS_BUILD=1 git push` skips it.
-- `.github/workflows/pages.yml` also builds and deploys on every push to `main` (needs Settings > Pages > Source set to "GitHub Actions"). Once that is on, `docs/` and the hook are redundant.
-- `docs/index.html` is one minified line, so never hand-merge it: on a conflict, rebuild.
+- Pushing to `main` runs `.github/workflows/pages.yml`, which tests, builds (`pnpm single`) and deploys `dist/` to GitHub Pages. Nothing build-related is committed.
+- Requires Settings > Pages > Build and deployment > Source: "GitHub Actions".
 
 ## Project notes
 - Phaser 3 + TypeScript + Vite; all art is procedural pixel art (no image assets).
