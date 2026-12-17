@@ -11,7 +11,7 @@ Solo project (Christina). Optimize for getting code out, not for process.
 
 ## Tooling
 - pnpm is the package manager (version pinned in `package.json`); do not use npm or commit a `package-lock.json`.
-- Gitleaks scans staged changes in a Husky pre-commit hook (`brew install gitleaks`; the hook is installed by `pnpm install`) and again in CI (`.github/workflows/gitleaks.yml`). Allowlist false positives in `.gitleaks.toml`; don't bypass with `--no-verify`.
+- Gitleaks (a system binary, not an npm dependency) scans staged changes in a Husky pre-commit hook (`brew install gitleaks`; the hook is installed by `pnpm install`) and again in CI (`.github/workflows/gitleaks.yml`). Allowlist false positives in `.gitleaks.toml`; don't bypass with `--no-verify`.
 
 ## Checks before committing
 - `pnpm exec tsc --noEmit` and `pnpm test` should pass. Fix failures rather than skipping tests.

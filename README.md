@@ -16,6 +16,13 @@ pnpm single     # one self-contained dist/index.html (easy to share/preview)
 
 Add `?reset` to the URL to wipe the saved game.
 
+**Prerequisite: Gitleaks.** Commits are scanned for secrets by a Husky pre-commit hook
+(installed automatically by `pnpm install`) that needs the `gitleaks` binary on your
+machine: `brew install gitleaks` (or grab a release from
+https://github.com/gitleaks/gitleaks/releases). Without it the hook prints a warning and
+skips the scan. CI scans every push too (`.github/workflows/gitleaks.yml`); allowlist
+false positives in `.gitleaks.toml`.
+
 **Voice:** prompts use the device's built-in speech. The game picks the most natural
 English voice available (`src/voice.ts`). Parents can **hold the speaker button in
 the tank for ~1 second** to cycle through the best available voices (the choice is
