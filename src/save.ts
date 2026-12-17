@@ -126,10 +126,19 @@ function normalize(parsed: Partial<SaveData>): SaveData {
   return merged;
 }
 
+// Slots holding a save this build cannot read (written by a newer build). They must never be
+// overwritten, copied over or offered as empty: a player who opens an older cached build would
+// otherwise lose their progress. Filled in by readSlot, checked by write.
+const locked = new Set<number>();
+
 function readSlot(i: number): SaveData | null {
+  locked.delete(i);
   try {
     const raw = localStorage.getItem(slotKey(i));
-    return raw ? decode(JSON.parse(raw)) : null;
+    if (!raw) return null;
+    const d = decode(JSON.parse(raw));
+    if (d === null) locked.add(i);
+    return d;
   } catch {
     return null;
   }
@@ -164,7 +173,7 @@ function load(): SaveData {
   } catch {
     /* unreadable: nothing to adopt */
   }
-  return readSlot(activeSlot) ?? fresh();
+  return readSlot(activeSlot) ?? fresh(); // if the slot is locked this plays unsaved rather than overwrite it
 }
 
 type DeepReadonly<T> = T extends (infer U)[]
@@ -189,6 +198,7 @@ export function onSaveChange(fn: ChangeListener): () => void {
 const emit = (slot: number): void => listeners.forEach((fn) => fn(slot));
 
 function write(slot: number, d: SaveData): boolean {
+  if (locked.has(slot)) return false;
   try {
     localStorage.setItem(slotKey(slot), encode(d));
   } catch {
@@ -216,12 +226,14 @@ export interface SlotSummary {
   pearls: number;
   fish: number;
   found: number;
+  locked?: true; // holds a save from a newer build: shown as taken, can't be opened or changed
 }
 
 /** What is in each slot (null = empty). The active slot is read live. */
 export function slotSummaries(): (SlotSummary | null)[] {
   return Array.from({ length: SLOT_COUNT }, (_, i) => {
     const d = i === activeSlot ? live : readSlot(i);
+    if (locked.has(i)) return { name: `SLOT ${i + 1}`, custom: false, pearls: 0, fish: 0, found: 0, locked: true };
     return d ? { name: d.name || `SLOT ${i + 1}`, custom: !!d.name, pearls: d.pearls, fish: d.fish.length, found: d.found.length } : null;
   });
 }
@@ -245,8 +257,10 @@ export function renameSlot(i: number, raw: string): boolean {
 /** Switch to another slot (starting a fresh game there if it is empty). */
 export function switchSlot(i: number): void {
   if (i === activeSlot || i < 0 || i >= SLOT_COUNT) return;
+  const stored = readSlot(i);
+  if (locked.has(i)) return;
   save();
-  const next = readSlot(i) ?? fresh();
+  const next = stored ?? fresh();
   activeSlot = i;
   try {
     localStorage.setItem(ACTIVE_KEY, String(i));
@@ -262,7 +276,7 @@ export function switchSlot(i: number): void {
 export function copyToFreeSlot(): number | null {
   save();
   for (let i = 0; i < SLOT_COUNT; i++) {
-    if (i !== activeSlot && readSlot(i) === null) {
+    if (i !== activeSlot && readSlot(i) === null && !locked.has(i)) {
       const copy = { ...live, name: live.name ? cleanName(`${live.name.slice(0, 7).trim()} COPY`) : '' };
       return write(i, copy) ? i : null;
     }

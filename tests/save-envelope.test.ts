@@ -59,6 +59,31 @@ describe('versioned saves', () => {
     expect(m.state.pearls).toBe(0);
   });
 
+  describe('a save from a newer build is never overwritten', () => {
+    const NEWER = { v: 999, data: { pearls: 500 } };
+    const raw = (m: { store: { m: Map<string, string> } }, key: string) => JSON.parse(m.store.m.get(key)!) as unknown;
+
+    it('keeps the active slot intact when the game is played and saved', async () => {
+      const m = await loadWith({ 'pearl-dive-v1': NEWER });
+      m.update((d) => void (d.pearls = 3));
+      expect(raw(m, 'pearl-dive-v1')).toEqual(NEWER);
+    });
+
+    it('does not switch to a newer slot, and leaves it intact', async () => {
+      const m = await loadWith({ 'pearl-dive-v1-s1': NEWER });
+      m.switchSlot(1);
+      expect(m.getActiveSlot()).toBe(0);
+      expect(raw(m, 'pearl-dive-v1-s1')).toEqual(NEWER);
+    });
+
+    it('does not treat a newer slot as free when copying, and shows it as taken', async () => {
+      const m = await loadWith({ 'pearl-dive-v1-s1': NEWER });
+      expect(m.copyToFreeSlot()).toBe(2);
+      expect(raw(m, 'pearl-dive-v1-s1')).toEqual(NEWER);
+      expect(m.slotSummaries()[1]).toMatchObject({ locked: true });
+    });
+  });
+
   it('update() changes the game and saves it in one step', async () => {
     const m = await loadWith({});
     m.update((d) => void d.fish.push({ id: 'clownfish', name: 'BOB' }));

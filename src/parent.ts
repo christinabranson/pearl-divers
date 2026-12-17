@@ -107,7 +107,9 @@ function openSaves(scene: Phaser.Scene, onSwitch: () => void, onBack: () => void
         : s ? panel(scene, 262, 29, 0x2b6cb0, 0x63a4e8, 0x174a82)
           : panel(scene, 262, 29, 0x10294a, 0x1a3a64, 0x0a1a30),
     );
-    if (s) {
+    if (s?.locked) {
+      c.add(pixelText(scene, `${i + 1}  NEWER GAME`, 0, 0, 2, 0xffd0d0, null));
+    } else if (s) {
       // name on top, what is in the save underneath
       const name = pixelText(scene, s.name, 0, -5, 2, 0xffffff);
       name.x = -124 + name.width / 2;
@@ -130,7 +132,7 @@ function openSaves(scene: Phaser.Scene, onSwitch: () => void, onBack: () => void
       close();
       onSwitch();
     });
-    if (s) {
+    if (s && !s.locked) {
       // RENAME: a small tile on the right of the row (sits above the row, so it gets the tap)
       const r = scene.add.container(W / 2 + 104, y).setDepth(204);
       r.add(panel(scene, 44, 21, 0x6a3fb0, 0xa57be8, 0x44287a));
