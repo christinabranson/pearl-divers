@@ -3,7 +3,7 @@ import { FEEDS_PER_DIVE } from './collection';
 import { DEFAULT_DIVE_LENGTH, cleanDiveLength } from './rounds';
 import { DEFAULT_AGE, cleanAge, cleanSkills, migrateOldLevel, presetSkills, type AgeSetting, type Skills } from './skills';
 import { adoptLegacySettings } from './settings';
-import { wrap, unwrap, type Migrations } from './platform/envelope';
+import { wrap, unwrap, isEnvelope, type Migrations } from './platform/envelope';
 
 export const MAX_NAME = 12;
 
@@ -152,6 +152,21 @@ function readActive(): number {
     return 0;
   }
 }
+
+/** One-time safety copy of each slot still in the pre-envelope format, taken before anything can save over it. */
+function backupLegacySaves(): void {
+  for (let i = 0; i < SLOT_COUNT; i++) {
+    try {
+      const key = slotKey(i);
+      const raw = localStorage.getItem(key);
+      if (!raw || isEnvelope(JSON.parse(raw)) || localStorage.getItem(`${key}-backup-v1`) !== null) continue;
+      localStorage.setItem(`${key}-backup-v1`, raw);
+    } catch {
+      /* storage unavailable or full: skip, the upgrade must not depend on it */
+    }
+  }
+}
+backupLegacySaves();
 
 let activeSlot = readActive();
 

@@ -12,7 +12,7 @@ export type Migrations = Record<number, (data: unknown) => unknown>;
 
 export const wrap = <T>(v: number, data: T): Envelope<T> => ({ v, data });
 
-const isEnvelope = (x: unknown): x is Envelope<unknown> =>
+export const isEnvelope = (x: unknown): x is Envelope<unknown> =>
   typeof x === 'object' && x !== null && typeof (x as Envelope<unknown>).v === 'number' && 'data' in x;
 
 /**

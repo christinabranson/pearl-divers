@@ -67,6 +67,38 @@ describe('versioned saves', () => {
     expect(sums[2]).toMatchObject({ name: 'KID 2', pearls: 122 });
   });
 
+  describe('backs up old-format saves once', () => {
+    const OLD = { pearls: 12, dives: 3 };
+    const rawOf = (m: { store: { m: Map<string, string> } }, key: string) => m.store.m.get(key);
+
+    it('copies each old-format slot, exactly, before the first save', async () => {
+      const m = await loadWith({ 'pearl-dive-v1': OLD, 'pearl-dive-v1-s2': { pearls: 5 } });
+      m.update((d) => void (d.pearls = 99));
+      expect(JSON.parse(rawOf(m, 'pearl-dive-v1-backup-v1')!)).toEqual(OLD);
+      expect(JSON.parse(rawOf(m, 'pearl-dive-v1-s2-backup-v1')!)).toEqual({ pearls: 5 });
+      expect(rawOf(m, 'pearl-dive-v1-s1-backup-v1')).toBeUndefined(); // empty slot: nothing to back up
+    });
+
+    it('does not overwrite an existing backup, or back up a saved envelope', async () => {
+      const m = await loadWith({
+        'pearl-dive-v1': OLD,
+        'pearl-dive-v1-backup-v1': { pearls: 1 },
+        'pearl-dive-v1-s1': { v: 2, data: { pearls: 7 } },
+      });
+      expect(JSON.parse(rawOf(m, 'pearl-dive-v1-backup-v1')!)).toEqual({ pearls: 1 });
+      expect(rawOf(m, 'pearl-dive-v1-s1-backup-v1')).toBeUndefined();
+    });
+
+    it('still loads when the backup cannot be written', async () => {
+      vi.resetModules();
+      const store = fakeStorage({ 'pearl-dive-v1': JSON.stringify(OLD) });
+      store.setItem = () => { throw new Error('quota'); };
+      vi.stubGlobal('localStorage', store);
+      const m = await import('../src/save');
+      expect(m.state.pearls).toBe(12);
+    });
+  });
+
   it('moves voice, sound and calm from an old save into device settings, once', async () => {
     const m = await loadWith({ 'pearl-dive-v1': { voice: 'Samantha', muted: true, calm: true } });
     expect(m.settings).toEqual({ voice: 'Samantha', muted: true, calm: true });
