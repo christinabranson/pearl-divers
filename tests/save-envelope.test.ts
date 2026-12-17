@@ -42,6 +42,31 @@ describe('versioned saves', () => {
     for (const k of ['voice', 'muted', 'calm']) expect(k in m.state).toBe(false);
   });
 
+  it('keeps every field of a full save written by the previous release, in every slot', async () => {
+    const old = (n: number) => ({
+      name: `KID ${n}`, pearls: 120 + n, dives: 15 + n, goal: 'decor:castle', feedsLeft: 2, tankSeen: 3,
+      fish: [{ id: 'clownfish', name: 'BOB', outfit: 'hat' }, { id: 'reefshark', name: 'JAWS' }],
+      decor: [{ id: 'seaweed', x: 40, y: 190 }, { id: 'castle', x: 150, y: 180 }],
+      found: ['clownfish', 'reefshark'], paints: ['yellow', 'pink'], subColor: 'pink', decorPaint: { castle: 'pink' },
+      outfits: ['hat'], diveLength: 8, age: 'custom', auto: false,
+      skills: { numbers: { on: false, level: 3 } },
+      voice: 'Samantha', muted: true, calm: true,
+    });
+    const m = await loadWith({
+      'pearl-dive-v1': old(0), 'pearl-dive-v1-s1': old(1), 'pearl-dive-v1-s2': old(2), 'pearl-dive-slot': 0,
+    });
+    const s = m.state;
+    expect(s).toMatchObject({ name: 'KID 0', pearls: 120, dives: 15, goal: 'decor:castle', tankSeen: 3, diveLength: 8, auto: false, subColor: 'pink', outfits: ['hat'], paints: ['yellow', 'pink'], decorPaint: { castle: 'pink' } });
+    expect(s.fish.map((f) => f.name)).toEqual(['BOB', 'JAWS']);
+    expect(s.fish[0].outfit).toBe('hat');
+    expect(s.decor).toEqual([{ id: 'seaweed', x: 40, y: 190 }, { id: 'castle', x: 150, y: 180 }]);
+    expect(s.found).toEqual(expect.arrayContaining(['clownfish', 'reefshark']));
+    expect(m.settings).toEqual({ voice: 'Samantha', muted: true, calm: true });
+    const sums = m.slotSummaries();
+    expect(sums[1]).toMatchObject({ name: 'KID 1', pearls: 121 });
+    expect(sums[2]).toMatchObject({ name: 'KID 2', pearls: 122 });
+  });
+
   it('moves voice, sound and calm from an old save into device settings, once', async () => {
     const m = await loadWith({ 'pearl-dive-v1': { voice: 'Samantha', muted: true, calm: true } });
     expect(m.settings).toEqual({ voice: 'Samantha', muted: true, calm: true });
