@@ -539,6 +539,7 @@ export class TankScene extends Phaser.Scene {
     });
   }
 
+  // eslint-disable-next-line complexity -- TODO: known debt, refactor
   update(time: number, delta: number): void {
     const dt = delta / 1000;
     // dragging a decoration to the edge of the screen carries the tank along with it
